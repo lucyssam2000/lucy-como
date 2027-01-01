@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#18223d">
+<title>🇮🇹 루시의 꼬모 별장 — 비 내리는 호수 위 수채화 놀이방</title>
+<meta name="description" content="비 내리는 이탈리아 꼬모 호수 위, 따뜻한 통나무 별장에서 노는 힐링 놀이방! 🌧️ 통유리 응접실 비멍(유리창 김 닦기·호수 불빛) · 🎲 보드게임(할리갈리·젠가·짝맞추기)·피아노·책장 · 🍝 통나무 주방 · 🛏️ 호수 뷰 2층 침대 방 · 📸 꼬모 별장 스냅사진관.">
+<meta property="og:title" content="🇮🇹 루시의 꼬모 별장">
+<meta property="og:description" content="비 내리는 호수 위, 따뜻한 통나무 별장 — 다섯 공간에서 빗소리 들으며 놀아요">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://lucyssam2000.github.io/lucy-como/">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8C%A7%EF%B8%8F%3C/text%3E%3C/svg%3E">
+<link rel="preload" href="assets/entry-como.webp" as="image">
+<link rel="preload" href="assets/hub-villa.webp" as="image">
+<style>
+@font-face{font-family:'Jua';src:url('assets/Jua-Regular.ttf') format('truetype');font-weight:400;font-style:normal;font-display:swap;}
+@font-face{font-family:'Pretendard';src:url('assets/PretendardVariable.woff2') format('woff2');font-weight:100 900;font-style:normal;font-display:swap;}
+</style>
+<link rel="stylesheet" href="styles.css?v=1.0">
+</head>
+<body>
+<video id="snap-video" class="visually-hidden" playsinline muted></video>
+<input type="file" id="snap-file" class="visually-hidden" accept="image/*">
+<div id="print-area" aria-hidden="true"></div>
+<div id="toast" class="toast" hidden></div>
+<div id="watermark" class="watermark" aria-hidden="true"></div>
+
+<!-- ======================================================
+     저작권 3종 — 첫 방문 1회용 「사용 약속」 확인 모달
+     ====================================================== -->
+<div id="promise-modal" class="promise-modal" role="dialog" aria-modal="true" aria-labelledby="promise-title" hidden>
+  <div class="promise-card">
+    <div class="promise-heart" aria-hidden="true">💜</div>
+    <h2 class="promise-title" id="promise-title">사용 약속</h2>
+    <div class="promise-pill free">학교·유치원·가정 무료</div>
+    <div class="promise-pill ban">유료 강의·학원·재배포 금지</div>
+    <button id="promise-ok" class="promise-btn" type="button">확인하고 시작</button>
+    <div class="promise-note">유료 강의·기관 사용은 인스타 DM 문의</div>
+    <div class="promise-copy">© <span class="js-year">2027</span> 루시쌤 (@lucy_ssam_2000)</div>
+  </div>
+</div>
+
+<!-- ======================================================
+     1. 입장 — 꼬모역에서 벨라지오로 가는 비 오는 밤 버스
+     ====================================================== -->
+<section id="screen-entry" class="screen active" data-screen="entry">
+  <header class="room-bar">
+    <span class="brand-mini">🇮🇹 루시의 꼬모 별장</span>
+    <div class="bar-theme"><button class="theme-btn" type="button" data-theme-btn aria-label="배경 무드">🌙 비 오는 밤</button></div>
+    <div class="bar-sounds"></div>
+  </header>
+  <div class="screen-body entry-body">
+    <div class="entry-frame" id="entry-frame" data-theme="night">
+      <img class="entry-art" src="assets/entry-como.webp" alt="비 오는 밤 버스 창 너머로 보이는 벨라지오의 레이스 커튼 창문 집들과 어두운 호수 위 통나무 별장 수채화" draggable="false">
+      <canvas id="entry-rain" class="scene-rain" aria-hidden="true"></canvas>
+      <div class="entry-veil" aria-hidden="true"></div>
+      <div class="entry-sign">
+        <div class="entry-kicker">🚌 꼬모역 → 벨라지오 · 비 오는 밤 버스</div>
+        <h1 class="entry-title">🇮🇹 루시의 꼬모 별장</h1>
+        <p class="entry-sub">비 내리는 호수 위, 따뜻한 통나무 별장</p>
+      </div>
+      <div class="entry-rain-ribbon" aria-hidden="true"><span>🌧️</span><span>🌧️</span><span>🌧️</span><span>🌧️</span><span>🌧️</span></div>
+    </div>
+    <footer class="entry-foot">
+      <button id="enter-btn" class="primary-btn enter-btn" type="button">🌧️ 빗소리 들으며 들어가기</button>
+    </footer>
+    <div class="copy-line"><span>© <span class="js-year">2027</span> 루시쌤 (@lucy_ssam_2000)</span><span>유료 강의·기관 사용은 인스타 DM 문의</span></div>
+  </div>
+</section>
+
+<!-- ======================================================
+     2. 별장 안내도(허브) — 다섯 개의 아늑한 공간
+     ====================================================== -->
+<section id="screen-hub" class="screen" data-screen="hub">
+  <header class="room-bar">
+    <span class="brand-mini">🇮🇹 루시의 꼬모 별장</span>
+    <div class="bar-theme"><button class="theme-btn" type="button" data-theme-btn aria-label="배경 무드">🌙 비 오는 밤</button></div>
+    <div class="bar-sounds"></div>
+  </header>
+  <div class="screen-body hub-body">
+    <div class="hub-stage" id="hub-stage" data-theme="night">
+      <img class="hub-art" src="assets/hub-villa.webp" alt="비 오는 까만 꼬모 호수 위에 높이 앉은 불 밝힌 통나무 별장의 다섯 공간을 보여 주는 수채화 안내도" draggable="false">
+      <canvas id="hub-rain" class="scene-rain" aria-hidden="true"></canvas>
+      <div class="hub-veil" aria-hidden="true"></div>
+      <div class="hub-head">
+        <span class="hub-hi">🏡 어서 오세요, 비 오는 꼬모 별장!</span>
+      </div>
+      <div class="hub-rooms">
+        <button class="room-card rc-window" data-go="window" type="button">
+          <img class="rc-bg" src="assets/room-window.webp" alt="" draggable="false">
+          <span class="rc-tape" aria-hidden="true"></span>
+          <span class="rc-emoji">🪟</span>
+          <span class="rc-text"><span class="rc-name">통유리 응접실</span><span class="rc-sub">비멍 · 유리창 김 닦기 · 호수 불빛</span></span>
+        </button>
+        <button class="room-card rc-parlor" data-go="parlor" type="button">
+          <img class="rc-bg" src="assets/room-parlor.webp" alt="" draggable="false">
+          <span class="rc-tape" aria-hidden="true"></span>
+          <span class="rc-emoji">🎲</span>
+          <span class="rc-text"><span class="rc-name">보드게임 · 피아노 · 책장</span><span class="rc-sub">할리갈리 · 젠가 · 짝맞추기</span></span>
+        </button>
+        <button class="room-card rc-kitchen" data-go="kitchen" type="button">
+          <img class="rc-bg" src="assets/room-kitchen.webp" alt="" draggable="false">
+          <span class="rc-tape" aria-hidden="true"></span>
+          <span class="rc-emoji">🍝</span>
+          <span class="rc-text"><span class="rc-name">통나무 주방</span><span class="rc-sub">파스타 · 포카치아 · 수프 · 핫초코</span></span>
+        </button>
+        <button class="room-card rc-bunk" data-go="bunk" type="button">
+          <img class="rc-bg" src="assets/room-bunk.webp" alt="" draggable="false">
+          <span class="rc-tape" aria-hidden="true"></span>
+          <span class="rc-emoji">🛏️</span>
+          <span class="rc-text"><span class="rc-name">호수 뷰 2층 침대 방</span><span class="rc-sub">스탠드 · 담요 · 자장가 빗소리</span></span>
+        </button>
+        <button class="room-card rc-snap" data-go="snap" type="button">
+          <img class="rc-bg" src="assets/bg-lake-window.webp" alt="" draggable="false">
+          <span class="rc-tape" aria-hidden="true"></span>
+          <span class="rc-emoji">📸</span>
+          <span class="rc-text"><span class="rc-name">꼬모 별장 스냅사진관</span><span class="rc-sub">호수 야경 · 레이스 커튼 · AI 누끼</span></span>
+        </button>
+      </div>
+      <div class="hub-foot">마음 가는 공간을 톡 눌러 들어가 보세요 ✨</div>
+      <div class="copy-line hub-copy"><span>© <span class="js-year">2027</span> 루시쌤 (@lucy_ssam_2000)</span><span>유료 강의·기관 사용은 인스타 DM 문의</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- ======================================================
+     3-1. 🪟 통유리 응접실 (비멍)
+     ====================================================== -->
+<section id="screen-window" class="screen room" data-screen="window">
+  <header class="room-bar">
+    <button class="home-btn" data-home type="button">← 다른 방으로</button>
+    <h2 class="room-title">🪟 통유리 응접실 (비멍)</h2>
+    <div class="bar-sounds"></div>
+  </header>
+  <div class="screen-body room-body window-body">
+    <img class="room-bg" src="assets/room-window.webp" alt="" draggable="false">
+    <div class="room-grid window-grid">
+      <div class="stage-col">
+        <div class="glass-card" id="glass-card">
+          <canvas id="window-canvas" width="756" height="1120" aria-label="통유리 너머로 쏟아지는 비와 어두운 꼬모 호수 마을 불빛"></canvas>
+          <div class="glass-hint" id="glass-hint">👆 유리창을 쓸어 김 서리를 닦아 보세요!</div>
+          <div class="glass-fx" id="window-fx" aria-hidden="true"></div>
+        </div>
+      </div>
+      <div class="ctrl-col">
+        <div class="ctrl-panel window-panel">
+          <div class="seg-row">
+            <span class="ctrl-label">빗줄기 세기</span>
+            <div class="seg" id="rain-level">
+              <button class="seg-btn" type="button" data-rainlevel="drizzle">🌦️ 보슬비</button>
+              <button class="seg-btn on" type="button" data-rainlevel="downpour">🌧️ 장대비</button>
+              <button class="seg-btn" type="button" data-rainlevel="storm">⛈️ 폭우!</button>
+            </div>
+          </div>
+          <div class="btn-row">
+            <button id="lake-tap" class="primary-btn" type="button">✨ 호수 불빛 톡</button>
+            <button id="fog-reset" class="ghost-btn" type="button">🌫️ 김 다시 끼우기</button>
+          </div>
+          <div class="room-notice">유료 강의·기관 사용은 인스타 DM 문의</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ======================================================
+     3-2. 🎲 보드게임 · 피아노 · 책장
+     ====================================================== -->
+<section id="screen-parlor" class="screen room" data-screen="parlor">
+  <header class="room-bar">
+    <button class="home-btn" data-home type="button">← 다른 방으로</button>
+    <h2 class="room-title">🎲 보드게임 · 피아노 · 책장</h2>
+    <div class="bar-sounds"></div>
+  </header>
+  <div class="screen-body room-body parlor-body">
+    <img class="room-bg" src="assets/room-parlor.webp" alt="" draggable="false">
+    <div class="room-grid parlor-grid">
+      <div class="tabs parlor-tabs" role="tablist">
+        <button class="tab on" type="button" role="tab" data-parlor-tab="board">🎲 보드게임</button>
+        <button class="tab" type="button" role="tab" data-parlor-tab="piano">🎹 피아노</button>
+        <button class="tab" type="button" role="tab" data-parlor-tab="books">📚 책장</button>
+      </div>
+
+      <!-- 🎲 보드게임 -->
+      <div class="stage-col parlor-panel" id="parlor-board">
+        <div class="game-pills" id="game-pills" role="tablist">
+          <button class="chip gpill on" type="button" role="tab" data-game="halli">🔔 할리갈리</button>
+          <button class="chip gpill" type="button" role="tab" data-game="jenga">🪵 젠가</button>
+          <button class="chip gpill" type="button" role="tab" data-game="memory">🃏 짝맞추기</button>
+        </div>
+
+        <!-- 할리갈리 -->
+        <div class="game-panel" id="game-halli">
+          <div class="halli-stage" id="halli-stage">
+            <img class="wood-bg" src="assets/table-wood.webp" alt="" draggable="false">
+            <div class="halli-top">
+              <span class="halli-score" id="halli-score">🔔 0판</span>
+              <span class="halli-msg" id="halli-msg">같은 과일이 딱 5개면 종을 쳐!</span>
+              <button class="mini-reset" id="halli-reset" type="button" aria-label="새 판">🔄</button>
+            </div>
+            <div class="halli-mats">
+              <div class="halli-mat" id="halli-mat-a">
+                <span class="mat-label">🙋 내 접시</span>
+                <div class="mat-cards" id="halli-cards-a"></div>
+              </div>
+              <div class="halli-mat" id="halli-mat-b">
+                <span class="mat-label">👧 루시 접시</span>
+                <div class="mat-cards" id="halli-cards-b"></div>
+              </div>
+            </div>
+            <div class="halli-bottom">
+              <button class="halli-deck" id="halli-deck" type="button" aria-label="카드 한 장 뒤집기">
+                <img src="assets/card-back.webp" alt="" draggable="false"><span>카드 뒤집기</span>
+              </button>
+              <button class="halli-bell" id="halli-bell" type="button" aria-label="종 치기 딩!">
+                <img src="assets/bell-brass.webp" alt="" draggable="false"><span>🔔 딩!</span>
+              </button>
+            </div>
+            <div class="halli-confetti" id="halli-confetti" aria-hidden="true"></div>
+          </div>
+        </div>
+
+        <!-- 젠가 -->
+        <div class="game-panel" id="game-jenga" hidden>
+          <div class="jenga-stage" id="jenga-stage">
+            <img class="wood-bg" src="assets/table-wood.webp" alt="" draggable="false">
+            <canvas id="jenga-canvas" width="900" height="760" aria-label="젠가 나무 블록 탑"></canvas>
+            <div class="jenga-top">
+              <span class="jenga-msg" id="jenga-msg">비켜 난 블록을 톡 눌러 뽑아 보세요!</span>
+              <span class="jenga-h" id="jenga-h">🧱 12층</span>
+              <button class="mini-reset" id="jenga-reset" type="button" aria-label="다시 쌓기">🔄 다시 쌓기</button>
+            </div>
+            <div class="jenga-fx" id="jenga-fx" aria-hidden="true"></div>
+          </div>
+        </div>
+
+        <!-- 짝맞추기 -->
+        <div class="game-panel" id="game-memory" hidden>
+          <div class="mem-stage" id="mem-stage">
+            <div class="mem-top">
+              <span class="mem-msg" id="mem-msg">같은 그림 두 장을 맞춰 봐!</span>
+              <span class="mem-stat" id="mem-stat">🔄 0번</span>
+              <button class="mini-reset" id="mem-reset" type="button" aria-label="새 판">🔄 새 판</button>
+            </div>
+            <div class="mem-grid" id="mem-grid"></div>
+            <div class="mem-fx" id="mem-fx" aria-hidden="true"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 🎹 피아노 -->
+      <div class="stage-col parlor-panel" id="parlor-piano" hidden>
+        <div class="piano-card">
+          <img class="piano-art" src="assets/piano-upright.webp" alt="비 오는 호수 창가에 놓인 따뜻한 나무 피아노 수채화" draggable="false">
+          <div class="piano-note" id="piano-note" aria-hidden="true"></div>
+          <div class="piano-fx" id="piano-fx" aria-hidden="true"></div>
+        </div>
+        <div class="piano-keys" id="piano-keys" role="group" aria-label="피아노 건반 도~도"></div>
+        <div class="ctrl-panel piano-ctrl">
+          <div class="btn-row">
+            <button id="piano-auto" class="primary-btn" type="button" aria-pressed="false">🎹 비 오는 밤 연주곡</button>
+          </div>
+          <div class="room-notice">유료 강의·기관 사용은 인스타 DM 문의</div>
+        </div>
+      </div>
+
+      <!-- 📚 책장 -->
+      <div class="stage-col parlor-panel" id="parlor-books" hidden>
+        <div class="shelf-card">
+          <img class="shelf-art" src="assets/bookshelf.webp" alt="수채화 나무 책장과 이야기책들" draggable="false">
+          <div class="shelf-glow" aria-hidden="true"></div>
+        </div>
+        <div class="book-row">
+          <button class="book-btn" type="button" data-book="1">
+            <span class="book-glow" aria-hidden="true"></span>
+            <img src="assets/book-1.webp" alt="벨라지오의 비 오는 밤 동화책 표지" draggable="false">
+            <span class="book-title">벨라지오의<br>비 오는 밤</span>
+          </button>
+          <button class="book-btn" type="button" data-book="2">
+            <span class="book-glow" aria-hidden="true"></span>
+            <img src="assets/book-2.webp" alt="호수 불빛 등대 동화책 표지" draggable="false">
+            <span class="book-title">호수 불빛<br>등대</span>
+          </button>
+          <button class="book-btn" type="button" data-book="3">
+            <span class="book-glow" aria-hidden="true"></span>
+            <img src="assets/book-3.webp" alt="통나무 별장의 작은 램프 동화책 표지" draggable="false">
+            <span class="book-title">통나무 별장의<br>작은 램프</span>
+          </button>
+        </div>
+        <div class="ctrl-panel books-ctrl">
+          <div class="ctrl-hint">📖 반짝이는 동화책을 톡 눌러 읽어 보세요!</div>
+          <div class="room-notice">유료 강의·기관 사용은 인스타 DM 문의</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ======================================================
+     3-3. 🍝 통나무 주방
+     ====================================================== -->
+<section id="screen-kitchen" class="screen room" data-screen="kitchen">
+  <header class="room-bar">
+    <button class="home-btn" data-home type="button">← 다른 방으로</button>
+    <h2 class="room-title">🍝 통나무 주방</h2>
+    <div class="bar-sounds"></div>
+  </header>
+  <div class="screen-body room-body kitchen-body">
+    <img class="room-bg" src="assets/room-kitchen.webp" alt="" draggable="false">
+    <div class="room-grid kitchen-grid">
+      <div class="stage-col">
+        <div class="tabs kitchen-tabs" role="tablist" id="kitchen-tabs">
+          <button class="tab on" type="button" role="tab" data-kitchen-tab="pasta">🍝 파스타</button>
+          <button class="tab" type="button" role="tab" data-kitchen-tab="focaccia">🫓 포카치아</button>
+          <button class="tab" type="button" role="tab" data-kitchen-tab="soup">🍅 토마토 수프</button>
+          <button class="tab" type="button" role="tab" data-kitchen-tab="drink">☕ 핫초코</button>
+        </div>
+        <div class="stage-card kitchen-card" id="kitchen-card">
+          <canvas id="kitchen-canvas" width="900" height="720" aria-label="따뜻한 꼬모 별장 주방 음식 만들기 무대"></canvas>
+          <div class="stage-badge" id="kitchen-badge" hidden>냠냠! 😋</div>
+          <div class="stage-fx" id="kitchen-fx" aria-hidden="true"></div>
+        </div>
+      </div>
+      <div class="ctrl-col">
+        <div class="ctrl-panel kitchen-panel">
+          <div class="ctrl-panel-inner" id="kitchen-pasta-panel">
+            <div class="seg-row">
+              <span class="ctrl-label">소스 고르기</span>
+              <div class="seg" id="pasta-sauce">
+                <button class="seg-btn on" type="button" data-sauce="cream">🥛 크림 소스</button>
+                <button class="seg-btn" type="button" data-sauce="tomato">🍅 토마토 소스</button>
+              </div>
+            </div>
+            <div class="chip-grid top-grid" id="pasta-toppings">
+              <button class="chip" type="button" data-topping="shrimp"><img src="assets/top-shrimp.webp" alt="" draggable="false">새우</button>
+              <button class="chip" type="button" data-topping="mushroom"><img src="assets/top-mushroom.webp" alt="" draggable="false">버섯</button>
+              <button class="chip" type="button" data-topping="bacon"><img src="assets/top-bacon.webp" alt="" draggable="false">베이컨</button>
+              <button class="chip" type="button" data-topping="basil"><img src="assets/top-basil.webp" alt="" draggable="false">바질</button>
+            </div>
+          </div>
+          <div class="ctrl-panel-inner" id="kitchen-focaccia-panel" hidden>
+            <div class="chip-row">
+              <button class="chip" type="button" id="focaccia-oil">🫒 올리브 오일 뿌리기</button>
+              <button class="chip" type="button" data-focaccia="rosemary"><img src="assets/rosemary.webp" alt="" draggable="false">로즈마리</button>
+            </div>
+            <p class="ctrl-hint">🫒 버튼을 꾹 누르거나 톡톡 누르면 황금빛 오일이 뿌려져요!</p>
+          </div>
+          <div class="ctrl-panel-inner" id="kitchen-soup-panel" hidden>
+            <div class="chip-grid top-grid" id="soup-toppings">
+              <button class="chip" type="button" data-soup="crouton"><img src="assets/crouton.webp" alt="" draggable="false">크루통</button>
+              <button class="chip" type="button" data-soup="basil"><img src="assets/top-basil.webp" alt="" draggable="false">바질</button>
+              <button class="chip" type="button" data-soup="cream"><img src="assets/sauce-cream.webp" alt="" draggable="false">크림 한 바퀴</button>
+            </div>
+          </div>
+          <div class="ctrl-panel-inner" id="kitchen-drink-panel" hidden>
+            <div class="seg" id="drink-kind">
+              <button class="seg-btn on" type="button" data-drink="hotchoco">🍫 핫초코</button>
+              <button class="seg-btn" type="button" data-drink="espresso">☕ 에스프레소</button>
+            </div>
+            <div class="chip-row" id="drink-toppings">
+              <button class="chip" type="button" data-drinktop="marshmallow"><img src="assets/marshmallow.webp" alt="" draggable="false">마시멜로 톡톡</button>
+            </div>
+          </div>
+          <div class="btn-row">
+            <button id="kitchen-yum" class="primary-btn" type="button">😋 냠냠 먹기</button>
+            <button id="kitchen-reset" class="ghost-btn" type="button">🧹 새로 차리기</button>
+          </div>
+          <div class="room-notice">유료 강의·기관 사용은 인스타 DM 문의</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ======================================================
+     3-4. 🛏️ 호수 뷰 2층 침대 방 (도미토리)
+     ====================================================== -->
+<section id="screen-bunk" class="screen room" data-screen="bunk">
+  <header class="room-bar">
+    <button class="home-btn" data-home type="button">← 다른 방으로</button>
+    <h2 class="room-title">🛏️ 호수 뷰 2층 침대 방</h2>
+    <div class="bar-sounds"></div>
+  </header>
+  <div class="screen-body room-body bunk-body">
+    <img class="room-bg" src="assets/room-bunk.webp" alt="" draggable="false">
+    <div class="bunk-stage" id="bunk-stage">
+      <div class="bunk-anchor" id="bunk-anchor">
+        <div class="bunk-veil" aria-hidden="true"></div>
+        <div class="bunk-glow" id="bunk-glow" aria-hidden="true"></div>
+        <canvas id="bunk-rain" class="bunk-rain" width="420" height="560" aria-hidden="true"></canvas>
+        <div class="bunk-stars" id="bunk-stars" aria-hidden="true"></div>
+        <div class="bunk-bed-layer" id="bunk-bed-layer" aria-hidden="true">
+          <img class="bunk-pillow" id="bunk-pillow" src="assets/pillow.webp" alt="" draggable="false">
+          <img class="bunk-blanket" id="bunk-blanket" src="assets/blanket.webp" alt="" draggable="false">
+        </div>
+        <div class="bunk-tag" id="bunk-tag">🛏️ 1층 침대</div>
+        <div class="bunk-fx" id="bunk-fx" aria-hidden="true"></div>
+      </div>
+    </div>
+    <div class="room-grid bunk-grid">
+      <div class="ctrl-col">
+        <div class="ctrl-panel bunk-panel">
+          <div class="seg-row">
+            <span class="ctrl-label">어느 침대에서 잘까?</span>
+            <div class="seg" id="bunk-level">
+              <button class="seg-btn on" type="button" data-bunk="lower">🛏️ 1층 침대</button>
+              <button class="seg-btn" type="button" data-bunk="upper">🪜 2층 침대</button>
+            </div>
+          </div>
+          <div class="btn-row">
+            <button id="bunk-lamp" class="primary-btn" type="button" aria-pressed="true">💡 스탠드 끄기</button>
+            <button id="bunk-cozy" class="ghost-btn" type="button" aria-pressed="false">🧸 쿠션·담요 덮기</button>
+          </div>
+          <div class="btn-row">
+            <button id="bunk-lullaby" class="ghost-btn" type="button" aria-pressed="false">🌧️ 자장가 빗소리</button>
+          </div>
+          <div class="room-notice">유료 강의·기관 사용은 인스타 DM 문의</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ======================================================
+     3-5. 📸 꼬모 별장 스냅사진관
+     ====================================================== -->
+<section id="screen-snap" class="screen room" data-screen="snap">
+  <header class="room-bar">
+    <button class="home-btn" data-home type="button">← 다른 방으로</button>
+    <h2 class="room-title">📸 꼬모 별장 스냅사진관</h2>
+    <div class="bar-sounds"></div>
+  </header>
+  <div class="screen-body room-body snap-body">
+    <img class="room-bg" src="assets/room-window.webp" alt="" draggable="false">
+    <!-- 스냅 배경에만 은은하게 깔리는 워터마크 (사진 카드 뒤 · 얼굴 위 절대 금지!) -->
+    <div class="snap-wm-clip" aria-hidden="true"><div class="watermark snap-wm" id="snap-watermark"></div></div>
+    <div class="room-grid snap-grid">
+      <div class="stage-col">
+        <div class="snap-card" id="snap-card">
+          <canvas id="snap-canvas" width="900" height="1125" aria-label="꼬모 별장 스냅사진 미리보기"></canvas>
+          <div class="snap-flash" id="snap-flash" aria-hidden="true"></div>
+          <div class="snap-count" id="snap-count" hidden></div>
+          <div class="snap-shot-mark" id="snap-shot-mark" hidden>찰칵! 📸</div>
+        </div>
+      </div>
+      <!-- 📸 찰칵! 셔터 독 — 뷰파인더 바로 아래(스크롤하면 상단에 착 붙어 따라와요) -->
+      <div class="snap-dock" id="snap-dock">
+        <button id="snap-shoot" class="primary-btn shoot-btn" type="button">📸 찰칵!</button>
+        <button id="snap-save" class="ghost-btn" type="button" disabled>💾 저장</button>
+        <button id="snap-print" class="ghost-btn" type="button" disabled>🖨️ 인쇄</button>
+      </div>
+      <div class="ctrl-col">
+        <div class="ctrl-panel snap-panel">
+          <div class="ctrl-label">누구를 찍을까요?</div>
+          <div class="chip-row wrap" id="snap-source">
+            <button class="chip src on" type="button" data-src="avatar-lucy"><span class="ci">👧</span>루시</button>
+            <button class="chip src" type="button" data-src="cam"><span class="ci">📷</span>카메라</button>
+            <button class="chip src" type="button" data-src="upload"><span class="ci">🖼️</span>사진 올리기</button>
+          </div>
+          <div class="ctrl-label">어떤 꼬모 배경으로? <small>← 옆으로 밀어 보세요 →</small></div>
+          <div class="chip-row snap-bgrow" id="snap-bg">
+            <button class="chip bgchip on" type="button" data-bg="lake"><span class="ci">🪟</span>통유리 호수 야경</button>
+            <button class="chip bgchip" type="button" data-bg="lace"><span class="ci">🪟</span>벨라지오 레이스 커튼</button>
+            <button class="chip bgchip" type="button" data-bg="bunk"><span class="ci">🛏️</span>2층 침대 창가</button>
+            <button class="chip bgchip" type="button" data-bg="terrace"><span class="ci">🌧️</span>비 오는 호수 테라스</button>
+          </div>
+          <div class="slider-row">
+            <label for="snap-bokeh">🌫️ 배경 흐림 ↔ 선명</label>
+            <input type="range" id="snap-bokeh" min="0" max="100" value="55" aria-label="배경 흐림에서 선명까지">
+            <output id="snap-bokeh-out">55</output>
+          </div>
+          <div class="slider-ends" aria-hidden="true"><span>🌫️ 흐림</span><span>✨ 선명</span></div>
+          <div class="ctrl-label">필름 감성</div>
+          <div class="chip-row" id="snap-filter">
+            <button class="chip fchip on" type="button" data-filter="rainynight"><span class="ci">🌙</span>비 오는 밤</button>
+            <button class="chip fchip" type="button" data-filter="dawn"><span class="ci">🌫️</span>새벽 안개</button>
+            <button class="chip fchip" type="button" data-filter="bw"><span class="ci">🎞️</span>흑백</button>
+            <button class="chip fchip on" type="button" id="snap-stamp-btn" aria-pressed="true">📅 COMO 2027</button>
+          </div>
+          <div class="snap-airow">
+            <button class="chip ai-chip on" type="button" id="snap-cutout" aria-pressed="true">✂️ 자동 누끼</button>
+            <button class="chip ai-chip on" type="button" id="snap-sticker" aria-pressed="true">🤍 흰 스티커 테두리</button>
+          </div>
+          <div class="ai-note" id="snap-ai-note">🔒 사진은 휴대폰 안에서만 처리돼요</div>
+          <div class="room-notice">유료 강의·기관 사용은 인스타 DM 문의</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ======================================================
+     📚 동화책 읽기 모달
+     ====================================================== -->
+<div id="story-modal" class="story-modal" role="dialog" aria-modal="true" aria-labelledby="story-title" hidden>
+  <div class="story-card">
+    <img id="story-cover" src="assets/book-1.webp" alt="" draggable="false">
+    <div class="story-kicker" id="story-kicker">📚 꼬모 별장 동화</div>
+    <h3 class="story-title" id="story-title">벨라지오의 비 오는 밤</h3>
+    <p class="story-text" id="story-text"></p>
+    <button id="story-close" class="primary-btn" type="button">📖 덮고 책장에 꽂기</button>
+  </div>
+</div>
+
+<script src="js/core.js?v=1.0"></script>
+<script src="js/window.js?v=1.0"></script>
+<script src="js/parlor.js?v=1.0"></script>
+<script src="js/kitchen.js?v=1.0"></script>
+<script src="js/bunk.js?v=1.0"></script>
+<script src="js/snap.js?v=1.0"></script>
+<script src="js/main.js?v=1.0"></script>
+</body>
+</html>
