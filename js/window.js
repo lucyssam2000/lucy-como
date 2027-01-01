@@ -1,12 +1,14 @@
 /* =========================================================
-   🪟 통유리 응접실 (비멍) — window.js
-   통유리 너머 꼬모 호수 야경 + 쏟아지는 비 + 유리창 김 닦기 + 호수 불빛 톡
+   🪟 통유리 응접실 (비멍) — window.js  (v2.0)
+   화면 전체를 가득 채운 통유리 창(window-view) 위에
+   쏟아지는 비 · 흐르는 물방울 · 반짝이는 호수 마을 불빛 · 손가락 김 닦기
+   ※ 좌표계 = window-view.webp 그림 좌표(756×1344) 그대로
    ========================================================= */
 (function(){
   'use strict';
   const LC = window.LC;
-  const W = 756, H = 1120;
-  const CROP_Y = 110, SRC_H = 1344;      // window-view.webp(756×1344)에서 세로 1120만 사용
+  const IMG_W = 756, IMG_H = 1344;
+  const CROP_Y = 110;                   // (v1 크롭 기준) 김 닦기 판정 영역 계산용
 
   const LEVELS = {
     drizzle:  { name: '보슬비', count: 20, drops: 14, ripples: 5, wind: 16, spd: 0.65 },
@@ -23,29 +25,31 @@
     wiping: false
   };
 
-  let canvas, ctx, fogCanvas, fogCtx, glassPath, img;
+  let canvas, ctx, fogCanvas, fogCtx, glassPath;
   let active = false, raf = 0, lastT = 0;
   let streaks = [], beads = [], slideDrops = [], ripples = [], sparks = [];
   let lights = [], lastWipeSound = 0, lastWipePos = null, lastWipeAt = 0;
+  let view = { w: 0, h: 0, dpr: 1, scale: 1, offX: 0, offY: 0 };
 
   function rnd(a, b){ return a + Math.random() * (b - a); }
 
+  /* 유리창 모양 (window-view.webp 그림 좌표: 아치형 통유리) */
   function buildGlassPath(){
     glassPath = new Path2D();
-    glassPath.moveTo(136, 1032);
-    glassPath.lineTo(136, 152);
-    glassPath.quadraticCurveTo(388, -72, 640, 152);
-    glassPath.lineTo(640, 1032);
+    glassPath.moveTo(136, 1032 + CROP_Y);
+    glassPath.lineTo(136, 152 + CROP_Y);
+    glassPath.quadraticCurveTo(388, -72 + CROP_Y, 640, 152 + CROP_Y);
+    glassPath.lineTo(640, 1032 + CROP_Y);
     glassPath.closePath();
   }
 
   function buildLights(){
-    // 벨라지오 마을 불빛 (멀리 반대편 기슭)
+    // 벨라지오 마을 불빛 (멀리 반대편 기슭) — 그림 좌표
     lights = [];
     for(let i = 0; i < 40; i++){
       const t = i / 39;
       const x = 386 + t * 252 + rnd(-6, 6);
-      const baseY = 588 + Math.sin(t * Math.PI) * 14 + rnd(-9, 9);
+      const baseY = 588 + CROP_Y + Math.sin(t * Math.PI) * 14 + rnd(-9, 9);
       lights.push({ x, y: baseY + rnd(0, 26), r: rnd(1.6, 3.4), ph: rnd(0, 6.28), sp: rnd(0.7, 1.9), warm: Math.random() > 0.22 });
     }
   }
@@ -58,15 +62,15 @@
     for(let i = 0; i < Lv.drops; i++) slideDrops.push(newSlideDrop(true));
     beads = [];
     for(let i = 0; i < 46; i++){
-      beads.push({ x: rnd(150, 626), y: rnd(60, 1010), r: rnd(1.2, 3.6), a: rnd(0.18, 0.5) });
+      beads.push({ x: rnd(150, 626), y: rnd(170, 1120), r: rnd(1.2, 3.6), a: rnd(0.18, 0.5) });
     }
     ripples = [];
   }
   function newStreak(init){
     const Lv = LEVELS[S.level];
     return {
-      x: rnd(130, 650),
-      y: init ? rnd(20, 1040) : rnd(-120, -10),
+      x: rnd(120, 660),
+      y: init ? rnd(120, 1140) : rnd(-120, -10) + 120,
       len: rnd(26, 64) * (S.level === 'storm' ? 1.3 : 1),
       spd: rnd(520, 980) * Lv.spd,
       w: rnd(0.9, 2.1),
@@ -77,7 +81,7 @@
   function newSlideDrop(init){
     return {
       x: rnd(158, 618),
-      y: init ? rnd(60, 980) : rnd(-40, 120),
+      y: init ? rnd(170, 1100) : rnd(-40, 120) + 110,
       r: rnd(2.8, 5.6),
       vy: rnd(22, 62) * (S.level === 'storm' ? 1.5 : S.level === 'drizzle' ? 0.7 : 1),
       hold: rnd(0, 1.4),
@@ -91,18 +95,18 @@
     if(!fogCanvas) return;
     const c = fogCtx;
     c.setTransform(1, 0, 0, 1, 0, 0);
-    c.clearRect(0, 0, W, H);
+    c.clearRect(0, 0, IMG_W, IMG_H);
     c.save();
     c.clip(glassPath);
-    const g = c.createLinearGradient(0, 20, 0, H);
+    const g = c.createLinearGradient(0, 130, 0, IMG_H);
     g.addColorStop(0, 'rgba(208,224,244,.50)');
     g.addColorStop(0.55, 'rgba(196,214,236,.40)');
     g.addColorStop(1, 'rgba(184,204,228,.36)');
     c.fillStyle = g;
-    c.fillRect(0, 0, W, H);
+    c.fillRect(0, 0, IMG_W, IMG_H);
     // 몽글몽글 김 덩어리
-    for(let i = 0; i < 26; i++){
-      const x = rnd(140, 640), y = rnd(60, 1020), r = rnd(50, 120);
+    for(let i = 0; i < 28; i++){
+      const x = rnd(140, 640), y = rnd(160, 1130), r = rnd(50, 130);
       const rg = c.createRadialGradient(x, y, 0, x, y, r);
       rg.addColorStop(0, 'rgba(232,242,252,' + rnd(0.10, 0.22).toFixed(2) + ')');
       rg.addColorStop(1, 'rgba(232,242,252,0)');
@@ -115,12 +119,20 @@
     S.clearedCheered = false;
   }
 
+  /* 아치형 통유리 안쪽인지 (그림 좌표) — ctx 변환과 무관하게 계산 */
+  function inGlass(x, y){
+    if(x < 136 || x > 640) return false;
+    const u = (x - 388) / 252;
+    const yTop = 150 + 112 * u * u;   // quadraticCurveTo(388, 38, 640, 262) 꼭대기
+    return y >= yTop && y <= 1032 + CROP_Y;
+  }
+
   function wipeAt(x, y, radius){
     if(!fogCtx || !S.fogReady) return;
-    if(!ctx.isPointInPath(glassPath, x, y)) return;
+    if(!inGlass(x, y)) return;
     fogCtx.save();
     fogCtx.globalCompositeOperation = 'destination-out';
-    const R = radius || 46;
+    const R = radius || 48;
     const g = fogCtx.createRadialGradient(x, y, R * 0.30, x, y, R);
     g.addColorStop(0, 'rgba(0,0,0,0.98)');
     g.addColorStop(0.72, 'rgba(0,0,0,0.72)');
@@ -135,7 +147,7 @@
     const steps = Math.max(1, Math.ceil(dist / 22));
     for(let i = 0; i <= steps; i++){
       const t = i / steps;
-      wipeAt(x0 + dx * t, y0 + dy * t, 44);
+      wipeAt(x0 + dx * t, y0 + dy * t, 46);
     }
     S.cleared += dist / 4200;
     const hint = LC.$('glass-hint');
@@ -145,7 +157,7 @@
   function sampleCleared(){
     if(!fogCtx) return;
     try{
-      const d = fogCtx.getImageData(136, 152, 504, 880).data;
+      const d = fogCtx.getImageData(136, 152 + CROP_Y, 504, 880).data;
       let clear = 0, total = 0;
       for(let i = 3; i < d.length; i += 4 * 37){
         total++;
@@ -162,10 +174,13 @@
   }
 
   /* ---------- 호수 불빛 톡 ---------- */
+  function sceneToFx(x, y){
+    return { x: view.offX + x * view.scale, y: view.offY + y * view.scale };
+  }
   function tapLights(){
     S.twinkleBoost = 1;
     for(let i = 0; i < 46; i++){
-      const L = lights[Math.floor(Math.random() * lights.length)] || { x: 500, y: 620 };
+      const L = lights[Math.floor(Math.random() * lights.length)] || { x: 500, y: 730 };
       sparks.push({
         x: L.x + rnd(-14, 14), y: L.y + rnd(-10, 16),
         vx: rnd(-26, 26), vy: rnd(-42, -8),
@@ -175,20 +190,13 @@
     try{ LC.sfx.lightShimmer(); }catch(e){}
     LC.host.cheer('window');
     const box = LC.$('window-fx');
-    if(box) LC.sparks(box, box.clientWidth * 0.68, box.clientHeight * 0.54, 12, ['✨','🌟','💛','⭐']);
-  }
-
-  /* ---------- 그리기 ---------- */
-  function drawBase(c){
-    if(img){
-      c.drawImage(img, 0, CROP_Y, 756, H, 0, 0, W, H);
-    } else {
-      const g = c.createLinearGradient(0, 0, 0, H);
-      g.addColorStop(0, '#16233f'); g.addColorStop(1, '#1f2d4a');
-      c.fillStyle = g; c.fillRect(0, 0, W, H);
+    if(box){
+      const p = sceneToFx(520, 640 + CROP_Y);
+      LC.sparks(box, p.x, p.y, 12, ['✨','🌟','💛','⭐']);
     }
   }
 
+  /* ---------- 그리기 (그림 좌표계) ---------- */
   function drawGlassContent(c, now, dt){
     const Lv = LEVELS[S.level];
     // ---- 1) 먼 마을 불빛 & 호수 반짝임 ----
@@ -220,7 +228,7 @@
     // ---- 2) 수면 동그라미 파문 ----
     const spawnN = Math.round(Lv.ripples * dt * 2.3);
     for(let i = 0; i < spawnN; i++){
-      ripples.push({ x: rnd(150, 626), y: rnd(660, 1010), r: 2, maxR: rnd(14, 38), a: rnd(0.35, 0.62) });
+      ripples.push({ x: rnd(150, 626), y: rnd(660 + CROP_Y, 1010 + CROP_Y), r: 2, maxR: rnd(14, 38), a: rnd(0.35, 0.62) });
     }
     for(let i = ripples.length - 1; i >= 0; i--){
       const rp = ripples[i];
@@ -261,7 +269,7 @@
         d.trail.unshift({ x: d.x + Math.sin(d.wob) * 1.5, y: d.y });
         if(d.trail.length > 14) d.trail.pop();
         if(Math.random() < dt * 0.25) d.hold = rnd(0.2, 0.9);
-        if(d.y > 1028){
+        if(d.y > 1028 + CROP_Y){
           Object.assign(d, newSlideDrop(false));
         }
       }
@@ -289,7 +297,7 @@
     for(const s of streaks){
       s.y += s.spd * dt;
       s.x += s.wind * dt;
-      if(s.y > 1050 || s.x > 660){
+      if(s.y > 1050 + CROP_Y || s.x > 660){
         Object.assign(s, newStreak(false));
       }
       c.strokeStyle = 'rgba(214,232,252,' + s.a.toFixed(3) + ')';
@@ -315,25 +323,44 @@
 
     // ---- 8) 유리창 반사광 ----
     c.save();
-    const ref = c.createLinearGradient(136, 0, 640, 500);
+    const ref = c.createLinearGradient(136, 110, 640, 610);
     ref.addColorStop(0, 'rgba(255,255,255,.055)');
     ref.addColorStop(0.35, 'rgba(255,255,255,0)');
     ref.addColorStop(0.7, 'rgba(200,225,255,.035)');
     ref.addColorStop(1, 'rgba(255,255,255,0)');
     c.fillStyle = ref;
-    c.fillRect(136, 0, 504, 1032);
+    c.fillRect(136, 110, 504, 1032);
     c.restore();
 
     S.twinkleBoost = Math.max(0, S.twinkleBoost - dt * 0.45);
+  }
+
+  /* ---------- 화면 크기에 맞춘 통유리 매핑 (배경 img 와 똑같은 object-fit:cover!) ---------- */
+  function resize(){
+    const r = canvas.getBoundingClientRect();
+    if(!r.width || !r.height) return;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const cw = Math.round(r.width * dpr), ch = Math.round(r.height * dpr);
+    if(canvas.width !== cw || canvas.height !== ch){ canvas.width = cw; canvas.height = ch; }
+    const scale = Math.max(r.width / IMG_W, r.height / IMG_H);
+    view = {
+      w: r.width, h: r.height, dpr,
+      scale,
+      offX: (r.width - IMG_W * scale) / 2,
+      offY: (r.height - IMG_H * scale) / 2
+    };
   }
 
   function frame(now){
     if(!active) return;
     const dt = Math.min(0.05, Math.max(0.001, (now - lastT) / 1000));
     lastT = now;
+    if(!view.w || !view.h) resize();
+    const dpr = view.dpr, sc = view.scale;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.clearRect(0, 0, W, H);
-    drawBase(ctx);
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    if(!sc) { raf = requestAnimationFrame(frame); return; }
+    ctx.setTransform(dpr * sc, 0, 0, dpr * sc, dpr * view.offX, dpr * view.offY);
     ctx.save();
     ctx.clip(glassPath);
     drawGlassContent(ctx, now, dt);
@@ -342,11 +369,12 @@
   }
 
   /* ---------- 포인터: 유리창 김 닦기 & 불빛 톡 ---------- */
-  function toCanvas(e){
+  function toScene(e){
     const r = canvas.getBoundingClientRect();
+    const px = e.clientX - r.left, py = e.clientY - r.top;
     return {
-      x: (e.clientX - r.left) / r.width * W,
-      y: (e.clientY - r.top) / r.height * H
+      x: (px - view.offX) / (view.scale || 1),
+      y: (py - view.offY) / (view.scale || 1)
     };
   }
   let downPos = null, movedFar = false;
@@ -354,11 +382,11 @@
     if(e.button != null && e.pointerType === 'mouse' && e.button !== 0) return;
     e.preventDefault();
     try{ canvas.setPointerCapture(e.pointerId); }catch(err){}
-    const p = toCanvas(e);
+    const p = toScene(e);
     downPos = p; movedFar = false;
     S.wiping = true;
     lastWipePos = p;
-    wipeAt(p.x, p.y, 44);
+    wipeAt(p.x, p.y, 46);
     const hint = LC.$('glass-hint');
     if(hint) hint.classList.add('gone');
     try{ LC.sfx.wipe(); }catch(err){}
@@ -367,7 +395,7 @@
   function onMove(e){
     if(!S.wiping) return;
     e.preventDefault();
-    const p = toCanvas(e);
+    const p = toScene(e);
     if(downPos && Math.hypot(p.x - downPos.x, p.y - downPos.y) > 8) movedFar = true;
     if(lastWipePos) wipeLine(lastWipePos.x, lastWipePos.y, p.x, p.y);
     lastWipePos = p;
@@ -387,7 +415,7 @@
     try{ canvas.releasePointerCapture(e.pointerId); }catch(err){}
     sampleCleared();
     // 김 닦기 없이 마을 근처를 콕 눌렀다면 호수 불빛 톡!
-    if(downPos && !movedFar && downPos.x > 380 && downPos.x < 650 && downPos.y > 560 && downPos.y < 680){
+    if(downPos && !movedFar && downPos.x > 380 && downPos.x < 650 && downPos.y > 560 + CROP_Y && downPos.y < 680 + CROP_Y){
       tapLights();
     }
     downPos = null; lastWipePos = null;
@@ -422,15 +450,11 @@
     buildGlassPath();
     buildLights();
     fogCanvas = document.createElement('canvas');
-    fogCanvas.width = W; fogCanvas.height = H;
+    fogCanvas.width = IMG_W; fogCanvas.height = IMG_H;
     fogCtx = fogCanvas.getContext('2d', { willReadFrequently: true });
     if(!LEVELS[S.level]) S.level = 'downpour';
     resetRainObjects();
     resetFog();
-    LC.loadImg('assets/window-view.webp').then(im => {
-      img = im;
-      if(!fogCtx || !S.fogReady) resetFog();
-    }).catch(() => {});
 
     canvas.addEventListener('pointerdown', onDown);
     canvas.addEventListener('pointermove', onMove);
@@ -449,11 +473,14 @@
     });
     syncLevelButtons();
     if(LC.sound) LC.sound.rainLevel = S.level;
+    window.addEventListener('resize', resize);
+    try{ new ResizeObserver(resize).observe(canvas); }catch(e){}
   }
 
   LC.rooms.window = {
     enter(){
       active = true;
+      resize();
       lastT = performance.now();
       cancelAnimationFrame(raf);
       raf = requestAnimationFrame(frame);
@@ -463,7 +490,7 @@
       cancelAnimationFrame(raf);
     },
     state: S,
-    debug: { tapLights, resetFog, setLevel, wipeAt, sampleCleared, get streaks(){ return streaks; } }
+    debug: { tapLights, resetFog, setLevel, wipeAt, sampleCleared, resize, toScene, get view(){ return view; }, get streaks(){ return streaks; } }
   };
 
   if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);

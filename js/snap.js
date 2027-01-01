@@ -1,11 +1,11 @@
 /* =========================================================
-   📸 꼬모 별장 스냅사진관 — snap.js
-   넓고 탁 트인 꼬모 호수 야경 배경 4종
-   + 브라우저 안에서만 도는 AI 인물 자동 누끼
-     (1순위 @imgly/background-removal · 2순위 @mediapipe/tasks-vision fallback · 서버 전송 0건!)
-   + 🤍 흰 스티커 테두리(갤럭시 스티커 느낌)
-   + CDN 실패/누끼 불가 시 우아하게 아치 창 크롭으로 폴백
-   필름 감성 3종 · COMO 2027 스탬프 · PNG 저장 · 인쇄
+   📸 꼬모 별장 스냅사진관 — snap.js  (v2.0)
+   ✅ 카메라 미리보기는 가볍게 60fps! (실시간 AI 누끼 없음 → 버튼 먹통 0)
+   ✅ AI 누끼는 '찰칵' 찍은 정지 사진 / 올린 사진에만 딱 한 번
+      (1순위 @mediapipe/tasks-vision · 2순위 @imgly/background-removal
+       — 타임아웃·취소·아치 창 폴백으로 절대 멈추지 않아요)
+   ✅ “배경 정리 중…” 알약은 사진 위에만 — 다시 찍기·버튼은 100% 살아 있어요
+   ✅ “COMO 2027” 스탬프 · 사진/얼굴 위 워터마크 0건
    ========================================================= */
 (function(){
   'use strict';
@@ -28,7 +28,7 @@
   const S = {
     src: 'avatar-lucy', bg: 'lake', filter: 'rainynight', bokeh: 55, stamp: true,
     shotTaken: false, shooting: false, frozen: false,
-    cutout: true, sticker: true
+    cutout: true, sticker: true, processing: false
   };
   let canvas, ctx, bdCanvas, bdCtx, video, flashEl, countEl, markEl, saveBtn, printBtn, shootBtn;
   let active = false, rafId = 0, dirty = true, bdDirty = true;
@@ -38,6 +38,8 @@
   let subjectCanvas = null, sctx = null;   // 찍은 순간에 얼어붙은 인물(배경·필터 제외)
   let photoCanvas = null, pctx = null;     // 필터·스탬프를 입힌 사진 레이어
   let countdownIv = null;
+  let stillCanvas = null;                  // 찍은 순간 얼어붙은 원본 사진(4:5) — AI 누끼는 여기에만!
+  let cutToken = 0;                        // 다시 찍으면 올라가는 번호 — 늦게 끝난 누끼는 버려요
 
   function seeded(seed){ let s = seed; return function(){ s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; }; }
   const rnd = seeded(2027);
@@ -90,21 +92,7 @@
     if(AI.promise) return AI.promise;
     AI.state = 'loading'; syncAiUI();
     AI.promise = (async () => {
-      // 1) @imgly/background-removal (ONNX · 브라우저 안에서 실행)
-      try{
-        const mod = await import(/* @vite-ignore */ IMGLY_URL);
-        const fn = mod.removeBackground || (mod.default && mod.default.removeBackground) || mod.default;
-        if(typeof fn !== 'function') throw new Error('imgly export missing');
-        AI.imgly = fn;
-        AI.engine = 'imgly';
-        AI.state = 'ready';
-        syncAiUI();
-        try{ onAiStateChanged(); }catch(e){}
-        return true;
-      }catch(e){
-        console.warn('imgly cutout unavailable, trying mediapipe', e);
-      }
-      // 2) @mediapipe/tasks-vision selfie segmenter (폴백)
+      // 1) @mediapipe/tasks-vision selfie_segmenter (가볍고 빠른 1순위 · 브라우저 안에서만!)
       try{
         const mod = await import(/* @vite-ignore */ MP_CDN + '/vision_bundle.mjs');
         const vision = await mod.FilesetResolver.forVisionTasks(MP_CDN + '/wasm');
@@ -123,6 +111,20 @@
         if(!seg) throw (lastErr || new Error('segmenter create failed'));
         AI.segmenter = seg;
         AI.engine = 'mediapipe';
+        AI.state = 'ready';
+        syncAiUI();
+        try{ onAiStateChanged(); }catch(e){}
+        return true;
+      }catch(e){
+        console.warn('mediapipe cutout unavailable, trying imgly', e);
+      }
+      // 2) @imgly/background-removal (ONNX · 브라우저 안에서 실행) 폴백
+      try{
+        const mod = await import(/* @vite-ignore */ IMGLY_URL);
+        const fn = mod.removeBackground || (mod.default && mod.default.removeBackground) || mod.default;
+        if(typeof fn !== 'function') throw new Error('imgly export missing');
+        AI.imgly = fn;
+        AI.engine = 'imgly';
         AI.state = 'ready';
         syncAiUI();
         try{ onAiStateChanged(); }catch(e){}
@@ -326,57 +328,124 @@
     return false;
   }
 
-  async function updateCutFromVideo(maxDim){
-    if(S.src !== 'cam' || !video || video.readyState < 2 || !video.videoWidth) return false;
-    return await makeCut(video, video.videoWidth, video.videoHeight, true, maxDim || 360);
-  }
-  async function updateCutFromUpload(maxDim){
-    if(S.src !== 'upload' || !uploadImg) return false;
-    return await makeCut(uploadImg, uploadImg.width, uploadImg.height, false, maxDim || 620);
+  /* 타임아웃 가드 — 무슨 일이 있어도 화면이 멈추지 않게 */
+  function withTimeout(promise, ms, label){
+    return new Promise((resolve, reject) => {
+      let done = false;
+      const t = setTimeout(() => {
+        if(!done){ done = true; reject(new Error((label || 'timeout') + ' timeout')); }
+      }, ms);
+      Promise.resolve(promise).then(v => {
+        if(!done){ done = true; clearTimeout(t); resolve(v); }
+      }, e => {
+        if(!done){ done = true; clearTimeout(t); reject(e); }
+      });
+    });
   }
   function clearCut(){
     cutData = null; stickerValid = false; cutNoticeShown = false;
     if(stCtx){ stCtx.setTransform(1, 0, 0, 1, 0, 0); stCtx.clearRect(0, 0, W, H); }
     dirty = true;
   }
-  function kickCut(){
-    if(!S.cutout || AI.state !== 'ready' || segBusy) return;
+  /* “배경 정리 중…” 알약 — 사진 위에만 살짝 띄워요 (pointer-events:none → 버튼은 그대로!) */
+  function setProcessing(on, text){
+    S.processing = !!on;
+    const pill = LC.$('snap-processing');
+    const pt = LC.$('snap-processing-text');
+    if(pill) pill.hidden = !on;
+    if(pt && text) pt.textContent = text;
+  }
+
+  /* 찍는 순간의 사진을 4:5 판(900×1125)으로 얼려요 (카메라는 좌우반전) */
+  function grabStill(){
+    const c = document.createElement('canvas');
+    c.width = W; c.height = H;
+    const cc = c.getContext('2d');
     if(S.src === 'cam'){
-      segBusy = true;
-      updateCutFromVideo(360).catch(() => false).then(ok => {
-        segBusy = false;
-        if(!ok && !cutNoticeShown && S.src === 'cam' && !S.frozen){
-          cutNoticeShown = true;
-          LC.toast('🙈 사람을 못 찾았어요! 정면을 바라봐 주세요 😊');
-        }
-      });
+      if(!(video && video.readyState >= 2 && video.videoWidth)) return null;
+      cc.save();
+      cc.translate(W, 0); cc.scale(-1, 1);
+      drawCover(cc, video, 0, 0, W, H, 0.42);
+      cc.restore();
     } else if(S.src === 'upload' && uploadImg){
-      segBusy = true;
-      updateCutFromUpload(640).catch(() => false).then(ok => {
-        segBusy = false;
-        if(!ok && !cutNoticeShown && S.src === 'upload'){
+      cc.drawImage(uploadImg, 0, 0, W, H);
+    } else {
+      return null;
+    }
+    return c;
+  }
+
+  /* 얼어붙은 '한 장의 사진'에만 AI 누끼를 딱 한 번! (진행 중에도 다시 찍기·버튼 100% 동작) */
+  async function runCutOnStill(still, token, maxDim){
+    if(!S.cutout || !still) return false;
+    setProcessing(true, '배경 정리 중…');
+    try{
+      if(AI.state !== 'ready'){
+        if(AI.state === 'failed') resetAI();
+        await withTimeout(loadAI(), 25000, 'ai-load');
+      }
+      if(token !== cutToken) return false;
+      const cutMs = AI.engine === 'imgly' ? 30000 : 15000;
+      const ok = await withTimeout(makeCut(still, W, H, false, maxDim || 640), cutMs, 'cutout');
+      if(token !== cutToken) return false;        // 그새 다시 찍었어요 → 이 결과는 버려요
+      if(ok){
+        if(S.frozen) applyCutToSubject();
+        dirty = true;
+        if(active) render();
+        if(S.frozen) persist();
+      } else if(!cutNoticeShown){
+        cutNoticeShown = true;
+        LC.toast('🙈 사람을 못 찾았어요! 아치 창으로 예쁘게 담았어요 🖼️', 2200);
+      }
+      return ok;
+    }catch(err){
+      if(token === cutToken){
+        console.warn('cutout failed → arch fallback', err);
+        if(!cutNoticeShown){
           cutNoticeShown = true;
-          LC.toast('🙈 사진에서 사람을 못 찾았어요! 아치 창으로 찍어요 🖼️');
+          LC.toast('🖼️ 배경 정리는 건너뛰고 아치 창으로 담았어요!', 1900);
         }
-      });
+      }
+      return false;
+    }finally{
+      if(token === cutToken) setProcessing(false);
     }
   }
-  function ensureCutForCurrent(){
-    if(!S.cutout || AI.state === 'failed') return;
-    ensureAI();
-    if(AI.state === 'ready'){ kickCut(); return; }
-    if(AI.promise) AI.promise.then(() => kickCut()).catch(() => {});
+  /* 누끼 결과를 '얼어붙은 사진'의 인물 레이어에 반영 */
+  function applyCutToSubject(){
+    if(!cutReady() || !S.frozen || !subjectCanvas) return;
+    sctx.setTransform(1, 0, 0, 1, 0, 0);
+    sctx.clearRect(0, 0, W, H);
+    sctx.drawImage(stickerCanvas, 0, 0);
   }
-  function liveSegmentTick(now){
-    if(!active || S.frozen || segBusy) return;
-    if(!S.cutout || AI.state !== 'ready') return;
-    if(S.src !== 'cam') return;
-    if(!(video && video.readyState >= 2 && video.videoWidth)) return;
-    const gap = AI.engine === 'imgly' ? 1500 : 250;
-    if(now - lastSegAt < gap) return;
-    lastSegAt = now;
-    segBusy = true;
-    updateCutFromVideo(AI.engine === 'imgly' ? 420 : 340).catch(() => {}).then(() => { segBusy = false; });
+  /* 아치 창 폴백 — 얼어붙은 사진(still)을 아치 창 안에 담아요 */
+  function drawArchStill(c, still){
+    const cx = W / 2, w = W * 0.66, topY = H * 0.10, bottomY = H + 6;
+    const r = w / 2;
+    c.save();
+    c.save();
+    archPath(c, cx, w + 16, topY - 8, bottomY); c.fillStyle = 'rgba(10,16,36,.32)'; c.fill();
+    c.restore();
+    c.save();
+    archPath(c, cx, w, topY, bottomY);
+    c.clip();
+    c.fillStyle = '#e9e2d4'; c.fillRect(cx - r, topY, w, bottomY - topY);
+    if(still) drawCover(c, still, cx - r, topY, w, bottomY - topY, 0.42);
+    c.restore();
+    c.save();
+    archPath(c, cx, w, topY, bottomY);
+    c.lineWidth = 18; c.strokeStyle = 'rgba(255,250,240,.96)'; c.stroke();
+    c.lineWidth = 5; c.strokeStyle = 'rgba(150,120,85,.55)'; c.stroke();
+    c.restore();
+  }
+  /* 찍은 순간의 인물 레이어 만들기 (누끼가 아직 없으면 아치 창으로 바로!) */
+  function composeSubjectForShot(still){
+    ensureSubject();
+    sctx.setTransform(1, 0, 0, 1, 0, 0);
+    sctx.clearRect(0, 0, W, H);
+    if(S.src === 'avatar-lucy'){ drawAvatar(sctx); return; }
+    if(cutReady()){ sctx.drawImage(stickerCanvas, 0, 0); return; }
+    drawArchStill(sctx, still);
   }
 
   /* ---------- AI 상태 표시 ---------- */
@@ -401,7 +470,7 @@
       if(AI.state === 'failed') note.textContent = '😢 AI 누끼를 못 불러와 아치 창으로 찍어요';
       else if(AI.state === 'loading') note.textContent = '✂️ AI 자동 누끼 준비 중… (처음 한 번만!)';
       else if(AI.state === 'ready') note.textContent = '🔒 사진은 휴대폰 안에서만 처리돼요 · 서버 전송 0건';
-      else note.textContent = '🔒 사진은 휴대폰 안에서만 처리돼요';
+      else note.textContent = '📸 찍으면 배경을 예쁘게 정리해 줘요 · 휴대폰 안에서만!';
     }
   }
 
@@ -493,7 +562,10 @@
     return S.cutout && AI.state === 'ready' && cutData && stickerValid;
   }
   function drawLiveSubject(c){
-    if(S.src === 'cam' || S.src === 'upload'){
+    if(S.src === 'cam'){
+      // 카메라 미리보기는 가벼운 아치 창 라이브 영상만! (실시간 AI 누끼 0)
+      drawArchSubject(c);
+    } else if(S.src === 'upload'){
       if(cutReady()) c.drawImage(stickerCanvas, 0, 0);
       else drawArchSubject(c);
     } else {
@@ -576,8 +648,7 @@
     c.font = 'italic 700 27px Georgia, "Times New Roman", serif';
     c.fillText('Como · ' + LC.YEAR, W / 2, H - 24);
     try{ c.letterSpacing = '0px'; }catch(e){}
-    // © 서명 워터마크 (작고 은은하게, 우측 하단 폴라로이드 여백에만 — 얼굴 위 절대 금지!)
-    LC.drawWatermark(c, W, H, { pad: 18 });
+    // 사진·얼굴 위에는 워터마크를 절대 넣지 않아요 (ZERO watermark on photo/face frame!)
     c.restore();
   }
 
@@ -601,8 +672,7 @@
     if(!active) return;
     let live = false;
     if(!S.frozen && S.src === 'cam' && video && video.readyState >= 2 && video.videoWidth){
-      live = true;
-      liveSegmentTick(now);
+      live = true;                 // 라이브 카메라: 영상만 찍찍 그려요 (AI 추론 없음 → 60fps)
     }
     if(dirty || bdDirty || live) render();
     rafId = requestAnimationFrame(loop);
@@ -635,6 +705,8 @@
       return;
     }
     S.src = src;
+    cutToken++;
+    setProcessing(false);
     clearCut();
     syncSourceChips();
     if(src === 'cam'){
@@ -651,7 +723,7 @@
       return Promise.resolve(false);
     }
     LC.toast('📷 카메라를 켜는 중...');
-    if(S.cutout) ensureAI();     // 카메라와 함께 AI 누끼도 미리 준비
+    // 카메라 미리보기 중에는 AI를 미리 불러오지 않아요 (무거운 추론 0 → 버튼이 늘 살아 있어요)
     return navigator.mediaDevices.getUserMedia({
       video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 960 } }, audio: false
     }).then(stream => {
@@ -689,12 +761,20 @@
       if(S.frozen) clearShot(false);
       if(S.src === 'cam') stopCam();
       S.src = 'upload';
+      cutToken++;
+      setProcessing(false);
       clearCut();
       syncSourceChips();
       dirty = true;
       LC.sfx.popSoft();
       LC.toast('🖼️ 사진을 꼬모 호수 배경 앞에 세웠어요!');
-      ensureCutForCurrent();
+      // 올린 정지 사진에도 한 번만 누끼를 돌려요 (진행 중에도 버튼 100% 동작)
+      if(S.cutout){
+        const token = ++cutToken;
+        runCutOnStill(uploadImg, token, 640).then(ok => {
+          if(ok && token === cutToken){ dirty = true; if(active) render(); }
+        });
+      }
     };
     im.onerror = () => {
       LC.toast('사진을 열 수 없어요 😢');
@@ -737,10 +817,22 @@
     if(AI.state === 'failed'){ resetAI(); }
     S.cutout = !!on;
     if(S.cutout){
-      ensureCutForCurrent();
-      if(AI.state === 'loading' && AI.promise){
-        AI.promise.catch(() => { LC.toast('😢 AI 누끼를 못 불러와서 아치 창으로 찍어요 🖼️', 2400); });
+      if(S.frozen && stillCanvas){          // 얼어붙은 사진이 있으면 그 사진에만 한 번!
+        const token = ++cutToken;
+        runCutOnStill(stillCanvas, token, 600).then(ok => {
+          if(ok && token === cutToken){ dirty = true; if(active) render(); }
+        });
+      } else if(S.src === 'upload' && uploadImg && !S.frozen){
+        const token = ++cutToken;
+        runCutOnStill(uploadImg, token, 640).then(ok => {
+          if(ok && token === cutToken){ dirty = true; if(active) render(); }
+        });
+      } else if(S.src === 'cam' && !S.frozen){
+        LC.toast('📸 찍고 나면 배경을 예쁘게 정리해 줄게요!', 1600);
       }
+    } else {
+      cutToken++;                            // 돌고 있는 누끼 결과 무시
+      setProcessing(false);
     }
     syncAiUI();
     dirty = true;
@@ -749,15 +841,13 @@
   function setSticker(on){
     S.sticker = !!on;
     if(cutData) rebuildSticker();
+    if(S.frozen && cutData && S.cutout && AI.state === 'ready'){ rebuildSticker(); applyCutToSubject(); }
     syncAiUI();
     dirty = true;
     LC.sfx.tick();
   }
   function onAiStateChanged(){
-    if(AI.state === 'failed' && (S.src === 'cam' || S.src === 'upload')){
-      LC.toast('😢 AI 누끼를 못 불러와 아치 창으로 찍어요 🖼️', 2600);
-    }
-    if(AI.state === 'ready' && S.cutout) kickCut();
+    if(AI.state === 'ready' && cutData && S.frozen) applyCutToSubject();
     dirty = true;
   }
 
@@ -771,8 +861,12 @@
     shootBtn.classList.toggle('retake', S.frozen);
   }
   function clearShot(silent){
+    cutToken++;                         // 돌고 있던 누끼 결과는 조용히 버려요
+    setProcessing(false);
     S.frozen = false;
     S.shotTaken = false;
+    stillCanvas = null;
+    clearCut();
     if(sctx){ sctx.setTransform(1, 0, 0, 1, 0, 0); sctx.clearRect(0, 0, W, H); }
     if(saveBtn) saveBtn.disabled = true;
     if(printBtn) printBtn.disabled = true;
@@ -821,20 +915,24 @@
       return;
     }
     if(bdDirty || !bdImg) renderBackdrop();
-    // 0) AI 누끼: 찍는 순간의 프레임으로 한 번 더 또렷하게 오려낸다
-    if(S.cutout && AI.state === 'ready' && (S.src === 'cam' || S.src === 'upload')){
-      try{
-        if(S.src === 'cam') await updateCutFromVideo(AI.engine === 'imgly' ? 560 : 600);
-        else if(S.src === 'upload' && uploadImg) await updateCutFromUpload(720);
-      }catch(e){ console.warn(e); }
+
+    // 1) 찍는 순간의 사진을 '즉시' 얼려요 — 무거운 AI는 여기서 절대 기다리지 않아요!
+    let still = null;
+    if(S.src === 'cam' || S.src === 'upload'){
+      still = grabStill();
+      if(!still){
+        S.shooting = false;
+        shootBtn.disabled = false;
+        LC.toast('📷 사진을 못 읽었어요. 잠시 뒤 다시 찍어 주세요!');
+        return;
+      }
     }
-    // 1) 찍는 순간의 인물을 사진 레이어에 얼려 둔다 (배경·필터는 따로 합성)
-    const sc = ensureSubject();
-    sctx.setTransform(1, 0, 0, 1, 0, 0);
-    sctx.clearRect(0, 0, W, H);
-    drawLiveSubject(sctx);
-    // 2) 카메라는 끄고, 사진은 폴라로이드로 고정
     if(S.src === 'cam') stopCam();
+    stillCanvas = still;
+    cutToken++;                              // 이전에 돌던 누끼가 있으면 버려요
+    clearCut();
+    setProcessing(false);
+    composeSubjectForShot(still);            // 누끼가 없으면 아치 창으로 바로 담아요
     S.frozen = true;
     S.shotTaken = true;
     S.shooting = false;
@@ -845,7 +943,8 @@
     dirty = true;
     render();
     persist();
-    // 3) 셔터 연출
+
+    // 2) 셔터 연출
     flashEl.classList.remove('go');
     void flashEl.offsetWidth;
     flashEl.classList.add('go');
@@ -853,8 +952,16 @@
     markEl.hidden = false;
     clearTimeout(doCapture._t);
     doCapture._t = setTimeout(() => { markEl.hidden = true; }, 1500);
-    if(cutReady()) LC.host.cheer('snap', '치아오! 너무 예뻐! ✨');
-    else LC.host.cheer('snap');
+    LC.host.cheer('snap', '치아오! 너무 예뻐! ✨');
+
+    // 3) 이제서야 AI 누끼를 '얼어붙은 한 장의 사진'에만 딱 한 번!
+    //    진행 중에도 다시 찍기·배경·필터·저장 등 모든 버튼이 100% 살아 있어요
+    if(S.cutout && still){
+      const token = ++cutToken;
+      runCutOnStill(still, token, 640).then(ok => {
+        if(ok && token === cutToken){ dirty = true; if(active) render(); }
+      });
+    }
   }
 
   /* ---------- 사진 유지(새로고침 대비) ---------- */
@@ -921,7 +1028,6 @@
       if(typeof c.filter === 'string') c.filter = FILTERS[S.filter].css;
       c.drawImage(canvas, 0, 0);
       c.restore();
-      LC.drawWatermark(c, W, H, { pad: 22 });
     }
     return ex;
   }
@@ -1015,7 +1121,11 @@
     state: S,
     debug: {
       render, buildExportCanvas, setSource, setBg, setBokeh, setFilter, clearShot, shoot, doCapture,
-      loadAI, makeCut, updateCutFromUpload, rebuildSticker, setCutout, setSticker, AI
+      loadAI, makeCut, rebuildSticker, setCutout, setSticker, AI,
+      grabStill, runCutOnStill, withTimeout, applyCutToSubject, composeSubjectForShot,
+      get stillCanvas(){ return stillCanvas; },
+      get cutToken(){ return cutToken; },
+      get cutData(){ return cutData; }
     }
   };
 

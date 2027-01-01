@@ -18,7 +18,7 @@
 @font-face{font-family:'Jua';src:url('assets/Jua-Regular.ttf') format('truetype');font-weight:400;font-style:normal;font-display:swap;}
 @font-face{font-family:'Pretendard';src:url('assets/PretendardVariable.woff2') format('woff2');font-weight:100 900;font-style:normal;font-display:swap;}
 </style>
-<link rel="stylesheet" href="styles.css?v=1.0">
+<link rel="stylesheet" href="styles.css?v=2.0">
 </head>
 <body>
 <video id="snap-video" class="visually-hidden" playsinline muted></video>
@@ -135,31 +135,28 @@
     <div class="bar-sounds"></div>
   </header>
   <div class="screen-body room-body window-body">
-    <img class="room-bg" src="assets/room-window.webp" alt="" draggable="false">
-    <div class="room-grid window-grid">
-      <div class="stage-col">
-        <div class="glass-card" id="glass-card">
-          <canvas id="window-canvas" width="756" height="1120" aria-label="통유리 너머로 쏟아지는 비와 어두운 꼬모 호수 마을 불빛"></canvas>
-          <div class="glass-hint" id="glass-hint">👆 유리창을 쓸어 김 서리를 닦아 보세요!</div>
-          <div class="glass-fx" id="window-fx" aria-hidden="true"></div>
-        </div>
-      </div>
-      <div class="ctrl-col">
-        <div class="ctrl-panel window-panel">
-          <div class="seg-row">
-            <span class="ctrl-label">빗줄기 세기</span>
-            <div class="seg" id="rain-level">
-              <button class="seg-btn" type="button" data-rainlevel="drizzle">🌦️ 보슬비</button>
-              <button class="seg-btn on" type="button" data-rainlevel="downpour">🌧️ 장대비</button>
-              <button class="seg-btn" type="button" data-rainlevel="storm">⛈️ 폭우!</button>
-            </div>
+    <!-- 통유리 창이 화면 전체를 가득 채워요 (뒷배경 큰 창에 바로 비·김서림) -->
+    <div class="win-scene" id="win-scene">
+      <img class="win-bg" src="assets/window-view.webp" alt="" draggable="false">
+      <canvas id="window-canvas" aria-label="통유리 너머로 쏟아지는 비와 어두운 꼬모 호수 마을 불빛"></canvas>
+      <div class="glass-fx win-fx" id="window-fx" aria-hidden="true"></div>
+    </div>
+    <div class="win-controls" id="win-controls">
+      <div class="glass-hint" id="glass-hint">👆 유리창을 쓸어 김 서리를 닦아 보세요!</div>
+      <div class="ctrl-panel window-panel">
+        <div class="seg-row">
+          <span class="ctrl-label">빗줄기 세기</span>
+          <div class="seg" id="rain-level">
+            <button class="seg-btn" type="button" data-rainlevel="drizzle">🌦️ 보슬비</button>
+            <button class="seg-btn on" type="button" data-rainlevel="downpour">🌧️ 장대비</button>
+            <button class="seg-btn" type="button" data-rainlevel="storm">⛈️ 폭우!</button>
           </div>
-          <div class="btn-row">
-            <button id="lake-tap" class="primary-btn" type="button">✨ 호수 불빛 톡</button>
-            <button id="fog-reset" class="ghost-btn" type="button">🌫️ 김 다시 끼우기</button>
-          </div>
-          <div class="room-notice">유료 강의·기관 사용은 인스타 DM 문의</div>
         </div>
+        <div class="btn-row">
+          <button id="lake-tap" class="primary-btn" type="button">✨ 호수 불빛 톡</button>
+          <button id="fog-reset" class="ghost-btn" type="button">🌫️ 김 다시 끼우기</button>
+        </div>
+        <div class="room-notice">유료 강의·기관 사용은 인스타 DM 문의</div>
       </div>
     </div>
   </div>
@@ -191,23 +188,31 @@
           <button class="chip gpill" type="button" role="tab" data-game="memory">🃏 짝맞추기</button>
         </div>
 
-        <!-- 할리갈리 -->
+        <!-- 할리갈리: 한 장씩 뒤집는 루시 AI 대결 -->
         <div class="game-panel" id="game-halli">
           <div class="halli-stage" id="halli-stage">
             <img class="wood-bg" src="assets/table-wood.webp" alt="" draggable="false">
             <div class="halli-top">
-              <span class="halli-score" id="halli-score">🔔 0판</span>
+              <span class="halli-score" id="halli-score">🙋 나 0 : 0 루시 👧</span>
               <span class="halli-msg" id="halli-msg">같은 과일이 딱 5개면 종을 쳐!</span>
               <button class="mini-reset" id="halli-reset" type="button" aria-label="새 판">🔄</button>
             </div>
             <div class="halli-mats">
-              <div class="halli-mat" id="halli-mat-a">
-                <span class="mat-label">🙋 내 접시</span>
-                <div class="mat-cards" id="halli-cards-a"></div>
+              <div class="halli-mat active" id="halli-mat-a">
+                <span class="mat-label">🙋 나</span>
+                <div class="halli-pile" id="halli-pile-a">
+                  <div class="pile-stack" aria-hidden="true"></div>
+                  <div class="pile-top" id="halli-top-a"></div>
+                </div>
+                <span class="pile-count" id="halli-count-a">🎴 18장</span>
               </div>
               <div class="halli-mat" id="halli-mat-b">
-                <span class="mat-label">👧 루시 접시</span>
-                <div class="mat-cards" id="halli-cards-b"></div>
+                <span class="mat-label">👧 루시 AI</span>
+                <div class="halli-pile" id="halli-pile-b">
+                  <div class="pile-stack" aria-hidden="true"></div>
+                  <div class="pile-top" id="halli-top-b"></div>
+                </div>
+                <span class="pile-count" id="halli-count-b">🎴 18장</span>
               </div>
             </div>
             <div class="halli-bottom">
@@ -319,12 +324,14 @@
         </div>
         <div class="stage-card kitchen-card" id="kitchen-card">
           <canvas id="kitchen-canvas" width="900" height="720" aria-label="따뜻한 꼬모 별장 주방 음식 만들기 무대"></canvas>
+          <div class="kitchen-smile" id="kitchen-smile" aria-hidden="true">😋</div>
           <div class="stage-badge" id="kitchen-badge" hidden>냠냠! 😋</div>
           <div class="stage-fx" id="kitchen-fx" aria-hidden="true"></div>
         </div>
       </div>
       <div class="ctrl-col">
         <div class="ctrl-panel kitchen-panel">
+          <div class="ctrl-hint kitchen-hint">👆 재료를 고르고 그릇을 톡톡 눌러 보세요!</div>
           <div class="ctrl-panel-inner" id="kitchen-pasta-panel">
             <div class="seg-row">
               <span class="ctrl-label">소스 고르기</span>
@@ -334,7 +341,7 @@
               </div>
             </div>
             <div class="chip-grid top-grid" id="pasta-toppings">
-              <button class="chip" type="button" data-topping="shrimp"><img src="assets/top-shrimp.webp" alt="" draggable="false">새우</button>
+              <button class="chip on" type="button" data-topping="shrimp"><img src="assets/top-shrimp.webp" alt="" draggable="false">새우</button>
               <button class="chip" type="button" data-topping="mushroom"><img src="assets/top-mushroom.webp" alt="" draggable="false">버섯</button>
               <button class="chip" type="button" data-topping="bacon"><img src="assets/top-bacon.webp" alt="" draggable="false">베이컨</button>
               <button class="chip" type="button" data-topping="basil"><img src="assets/top-basil.webp" alt="" draggable="false">바질</button>
@@ -342,14 +349,13 @@
           </div>
           <div class="ctrl-panel-inner" id="kitchen-focaccia-panel" hidden>
             <div class="chip-row">
-              <button class="chip" type="button" id="focaccia-oil">🫒 올리브 오일 뿌리기</button>
+              <button class="chip on" type="button" data-focaccia="oil">🫒 올리브 오일</button>
               <button class="chip" type="button" data-focaccia="rosemary"><img src="assets/rosemary.webp" alt="" draggable="false">로즈마리</button>
             </div>
-            <p class="ctrl-hint">🫒 버튼을 꾹 누르거나 톡톡 누르면 황금빛 오일이 뿌려져요!</p>
           </div>
           <div class="ctrl-panel-inner" id="kitchen-soup-panel" hidden>
-            <div class="chip-grid top-grid" id="soup-toppings">
-              <button class="chip" type="button" data-soup="crouton"><img src="assets/crouton.webp" alt="" draggable="false">크루통</button>
+            <div class="chip-grid top-grid third" id="soup-toppings">
+              <button class="chip on" type="button" data-soup="crouton"><img src="assets/crouton.webp" alt="" draggable="false">크루통</button>
               <button class="chip" type="button" data-soup="basil"><img src="assets/top-basil.webp" alt="" draggable="false">바질</button>
               <button class="chip" type="button" data-soup="cream"><img src="assets/sauce-cream.webp" alt="" draggable="false">크림 한 바퀴</button>
             </div>
@@ -360,7 +366,7 @@
               <button class="seg-btn" type="button" data-drink="espresso">☕ 에스프레소</button>
             </div>
             <div class="chip-row" id="drink-toppings">
-              <button class="chip" type="button" data-drinktop="marshmallow"><img src="assets/marshmallow.webp" alt="" draggable="false">마시멜로 톡톡</button>
+              <button class="chip on" type="button" data-drinktop="marshmallow"><img src="assets/marshmallow.webp" alt="" draggable="false">마시멜로 톡톡</button>
             </div>
           </div>
           <div class="btn-row">
@@ -389,32 +395,27 @@
       <div class="bunk-anchor" id="bunk-anchor">
         <div class="bunk-veil" aria-hidden="true"></div>
         <div class="bunk-glow" id="bunk-glow" aria-hidden="true"></div>
-        <canvas id="bunk-rain" class="bunk-rain" width="420" height="560" aria-hidden="true"></canvas>
         <div class="bunk-stars" id="bunk-stars" aria-hidden="true"></div>
-        <div class="bunk-bed-layer" id="bunk-bed-layer" aria-hidden="true">
-          <img class="bunk-pillow" id="bunk-pillow" src="assets/pillow.webp" alt="" draggable="false">
-          <img class="bunk-blanket" id="bunk-blanket" src="assets/blanket.webp" alt="" draggable="false">
-        </div>
         <div class="bunk-tag" id="bunk-tag">🛏️ 1층 침대</div>
-        <div class="bunk-fx" id="bunk-fx" aria-hidden="true"></div>
       </div>
+      <!-- 침실 전면 통창 전체에 쏟아지는 비 + 손가락 김 닦기 -->
+      <canvas id="bunk-rain" class="bunk-rain" aria-label="침실 전면 통창에 쏟아지는 비와 꼬모 호수 마을 불빛"></canvas>
+      <div class="bunk-cozy-veil" id="bunk-cozy-veil" aria-hidden="true"></div>
+      <div class="bunk-fx" id="bunk-fx" aria-hidden="true"></div>
+      <div class="bunk-hint" id="bunk-hint">👆 창문을 쓸어 김을 닦아 봐!</div>
     </div>
     <div class="room-grid bunk-grid">
       <div class="ctrl-col">
+        <div class="bunk-cozy-note" id="bunk-cozy-note" hidden>🧸 사라락~ 포근한 이불을 살며시 덮어 줬어요 💤</div>
         <div class="ctrl-panel bunk-panel">
-          <div class="seg-row">
-            <span class="ctrl-label">어느 침대에서 잘까?</span>
-            <div class="seg" id="bunk-level">
-              <button class="seg-btn on" type="button" data-bunk="lower">🛏️ 1층 침대</button>
-              <button class="seg-btn" type="button" data-bunk="upper">🪜 2층 침대</button>
-            </div>
+          <div class="seg" id="bunk-level">
+            <button class="seg-btn on" type="button" data-bunk="lower">🛏️ 1층 침대</button>
+            <button class="seg-btn" type="button" data-bunk="upper">🪜 2층 침대</button>
           </div>
-          <div class="btn-row">
+          <div class="bunk-btns">
             <button id="bunk-lamp" class="primary-btn" type="button" aria-pressed="true">💡 스탠드 끄기</button>
-            <button id="bunk-cozy" class="ghost-btn" type="button" aria-pressed="false">🧸 쿠션·담요 덮기</button>
-          </div>
-          <div class="btn-row">
-            <button id="bunk-lullaby" class="ghost-btn" type="button" aria-pressed="false">🌧️ 자장가 빗소리</button>
+            <button id="bunk-cozy" class="ghost-btn" type="button" aria-pressed="false">🧸 이불 덮기</button>
+            <button id="bunk-lullaby" class="ghost-btn" type="button" aria-pressed="false">🌧️ 자장가</button>
           </div>
           <div class="room-notice">유료 강의·기관 사용은 인스타 DM 문의</div>
         </div>
@@ -443,6 +444,7 @@
           <div class="snap-flash" id="snap-flash" aria-hidden="true"></div>
           <div class="snap-count" id="snap-count" hidden></div>
           <div class="snap-shot-mark" id="snap-shot-mark" hidden>찰칵! 📸</div>
+          <div class="snap-processing" id="snap-processing" hidden><span class="spinner" aria-hidden="true"></span><span id="snap-processing-text">배경 정리 중…</span></div>
         </div>
       </div>
       <!-- 📸 찰칵! 셔터 독 — 뷰파인더 바로 아래(스크롤하면 상단에 착 붙어 따라와요) -->
@@ -504,12 +506,12 @@
   </div>
 </div>
 
-<script src="js/core.js?v=1.0"></script>
-<script src="js/window.js?v=1.0"></script>
-<script src="js/parlor.js?v=1.0"></script>
-<script src="js/kitchen.js?v=1.0"></script>
-<script src="js/bunk.js?v=1.0"></script>
-<script src="js/snap.js?v=1.0"></script>
-<script src="js/main.js?v=1.0"></script>
+<script src="js/core.js?v=2.0"></script>
+<script src="js/window.js?v=2.0"></script>
+<script src="js/parlor.js?v=2.0"></script>
+<script src="js/kitchen.js?v=2.0"></script>
+<script src="js/bunk.js?v=2.0"></script>
+<script src="js/snap.js?v=2.0"></script>
+<script src="js/main.js?v=2.0"></script>
 </body>
 </html>

@@ -36,63 +36,78 @@
   let raf = 0, lastT = 0;
 
   /* =========================================================
-     1) 🔔 할리갈리
+     1) 🔔 할리갈리 — 한 장씩 뒤집는 루시 AI 대결
+        · 접시마다 맨 위 카드 '한 장'만 보여요 (아래에 카드 더미 두께 + 남은 장수)
+        · 내 카드와 루시 카드가 같은 과일이면서 합이 정확히 5가 되면 승부!
+        · 루시 AI는 1.1~2.0초 사이에 종을 쳐요. 그 전에 내가 🔔 딩! 을 눌러야 이겨요.
      ========================================================= */
-  const H = {
-    score: 0,
-    mats: { a: [], b: [] },
-    turn: 'a',
-    locked: false,
-    ringable: false,
-    cardUid: 0,
-    flipCount: 0
-  };
+  const DECK_SIZE = 18;
   const H_COUNTS = [1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 4, 4, 5]; // 1~3 위주, 가끔 4·5
+  const P_TRIGGER = 0.36;          // 루시와 맞붙는 재미를 위해 '합이 5'인 짝이 꽤 자주 나와요
+  const AI_MIN = 1100, AI_MAX = 2000; // 루시 AI가 종을 치기까지 1.1초 ~ 2.0초
 
-  function halliCard(){
-    return {
-      uid: ++H.cardUid,
-      fruit: LC.pick(FRUITS).id,
-      count: LC.pick(H_COUNTS)
-    };
+  const H = {
+    score: { me: 0, ai: 0 },
+    top: { a: null, b: null },     // 지금 앞면이 보이는 맨 위 카드 (딱 한 장씩)
+    decks: { a: DECK_SIZE, b: DECK_SIZE },
+    turn: 'a',                     // 'a' = 놀러 온 친구(플레이어) 차례, 'b' = 루시가 뒤집을 차례
+    busy: false,                   // 루시가 카드를 뒤집는 중
+    locked: false,                 // 판 정리 중
+    ringable: false,
+    aiTimer: 0,
+    aiAt: 0,
+    uid: 0
+  };
+
+  function halliNextCard(side){
+    const opp = H.top[side === 'a' ? 'b' : 'a'];
+    let fruit, count;
+    if(opp && opp.count >= 1 && opp.count <= 4 && Math.random() < P_TRIGGER){
+      fruit = opp.fruit;
+      count = 5 - opp.count;
+    } else {
+      fruit = LC.pick(FRUITS).id;
+      count = LC.pick(H_COUNTS);
+    }
+    return { uid: ++H.uid, fruit, count };
   }
-  function halliTotals(){
-    const tot = { lemon: 0, grape: 0, strawberry: 0, peach: 0 };
-    ['a', 'b'].forEach(m => H.mats[m].forEach(c => { tot[c.fruit] += c.count; }));
-    return tot;
-  }
-  function halliCheckRingable(){
-    const tot = halliTotals();
-    H.ringable = FRUITS.some(f => tot[f.id] === 5);
-    const bell = LC.$('halli-bell');
-    if(bell) bell.classList.toggle('ringable', H.ringable);
-    return H.ringable;
-  }
-  function halliCardEl(card){
-    const f = FRUIT_BY_ID[card.fruit];
-    const el = document.createElement('div');
-    el.className = 'hcard';
-    el.dataset.uid = card.uid;
-    const front = '<div class="hcard-face hcard-front" data-n="' + card.count + '">' +
-      Array.from({ length: card.count }, () => '<img src="' + f.img + '" alt="">').join('') +
-      '</div>';
-    const back = '<div class="hcard-face hcard-back"><img src="assets/card-back.webp" alt=""></div>';
-    el.innerHTML = '<div class="hcard-inner">' + back + front + '</div>';
-    return el;
-  }
-  function halliRenderMat(matKey){
-    const box = LC.$('halli-cards-' + matKey);
-    if(!box) return;
-    box.innerHTML = '';
-    H.mats[matKey].forEach(card => box.appendChild(halliCardEl(card)));
+  function halliIsFive(){
+    const a = H.top.a, b = H.top.b;
+    return !!(a && b && a.fruit === b.fruit && (a.count + b.count === 5));
   }
   function halliMsg(text){
     const el = LC.$('halli-msg');
     if(el) el.textContent = text;
   }
-  function halliScore(){
+  function halliSyncScore(){
     const el = LC.$('halli-score');
-    if(el) el.textContent = '🔔 ' + H.score + '판';
+    if(el) el.textContent = '🙋 나 ' + H.score.me + ' : ' + H.score.ai + ' 루시 👧';
+  }
+  function halliSyncDecks(){
+    const a = LC.$('halli-count-a'), b = LC.$('halli-count-b');
+    if(a) a.textContent = '🎴 ' + H.decks.a + '장';
+    if(b) b.textContent = '🎴 ' + H.decks.b + '장';
+  }
+  function halliSyncTurn(){
+    const ma = LC.$('halli-mat-a'), mb = LC.$('halli-mat-b');
+    if(ma) ma.classList.toggle('active', H.turn === 'a' && !H.locked);
+    if(mb) mb.classList.toggle('active', H.turn === 'b' && !H.locked);
+    const deck = LC.$('halli-deck');
+    if(deck) deck.classList.toggle('lucy-turn', H.turn === 'b' && !H.locked);
+  }
+  function halliRenderTop(side){
+    const box = LC.$('halli-top-' + side);
+    if(!box) return;
+    const card = H.top[side];
+    box.innerHTML = '';
+    if(!card) return;
+    const f = FRUIT_BY_ID[card.fruit];
+    const el = document.createElement('div');
+    el.className = 'hcard-top';
+    el.dataset.n = String(card.count);
+    el.dataset.fruit = card.fruit;
+    el.innerHTML = Array.from({ length: card.count }, () => '<img src="' + f.img + '" alt="">').join('');
+    box.appendChild(el);
   }
   function halliConfetti(){
     const box = LC.$('halli-confetti');
@@ -114,69 +129,128 @@
       setTimeout(() => s.remove(), 1300);
     }
   }
-  function halliClearMats(){
-    H.mats.a = []; H.mats.b = [];
-    H.turn = 'a';
-    H.flipCount = 0;
-    halliRenderMat('a'); halliRenderMat('b');
-    halliCheckRingable();
-  }
-  function halliFlip(){
-    if(H.locked) return;
-    const key = H.turn;
-    const card = halliCard();
-    H.mats[key].push(card);
-    H.turn = key === 'a' ? 'b' : 'a';
-    H.flipCount++;
-    halliRenderMat(key);
+  function halliDeal(side){
+    const card = halliNextCard(side);
+    H.top[side] = card;
+    H.decks[side] -= 1;
+    if(H.decks[side] <= 0){
+      H.decks[side] = DECK_SIZE;
+      LC.toast(side === 'a' ? '🎴 내 카드를 새로 섞었어요!' : '🎴 루시 카드를 새로 섞었어요!', 1100);
+    }
+    halliRenderTop(side);
+    halliSyncDecks();
     try{ LC.sfx.cardFlip(); }catch(e){}
-    const ring = halliCheckRingable();
-    if(ring){
-      halliMsg('…지금?! 🔔');
-    } else if(H.flipCount >= 12){
-      // 접시가 가득 차면 알아서 새로 섞어요
-      H.locked = true;
-      halliMsg('접시가 가득 찼어! 새로 섞을게 🔄');
-      setTimeout(() => {
-        halliClearMats();
-        halliMsg('같은 과일이 딱 5개면 종을 쳐!');
-        H.locked = false;
-      }, 850);
+    if(halliIsFive()){
+      H.ringable = true;
+      const bell = LC.$('halli-bell');
+      if(bell) bell.classList.add('ringable');
+      halliMsg('…지금?! 종을 쳐! 🔔');
+      // 루시 AI 반응 시간: 매번 1.1초 ~ 2.0초 사이로 랜덤
+      const delay = AI_MIN + Math.random() * (AI_MAX - AI_MIN);
+      H.aiAt = performance.now() + delay;
+      clearTimeout(H.aiTimer);
+      H.aiTimer = setTimeout(halliAiRing, delay);
     } else {
       halliMsg('같은 과일이 딱 5개면 종을 쳐!');
     }
   }
+  function halliFlip(){
+    if(H.locked || H.busy || H.ringable) return;
+    if(H.turn !== 'a') return;
+    halliDeal('a');
+    if(H.ringable) return;           // 5가 됐으면 이제 종을 칠 차례!
+    H.turn = 'b';
+    H.busy = true;
+    halliSyncTurn();
+    halliMsg('👧 루시가 카드를 뒤집어요…');
+    clearTimeout(H.autoTimer);
+    H.autoTimer = setTimeout(() => {
+      if(H.locked || H.ringable) return;
+      H.busy = false;
+      halliDeal('b');
+      if(H.ringable) return;
+      H.turn = 'a';
+      halliSyncTurn();
+      halliMsg('같은 과일이 딱 5개면 종을 쳐!');
+    }, 620);
+  }
+  function halliAiRing(){
+    if(!H.ringable || H.locked) return;
+    H.ringable = false;
+    H.locked = true;
+    H.busy = false;
+    clearTimeout(H.aiTimer); H.aiTimer = 0;
+    const bell = LC.$('halli-bell');
+    if(bell){
+      bell.classList.remove('ringable');
+      bell.classList.remove('ring'); void bell.offsetWidth; bell.classList.add('ring');
+    }
+    H.score.ai += 1;
+    halliSyncScore();
+    halliMsg('앗, 루시가 먼저 쳤어요! 👧🔔');
+    try{
+      LC.sfx.bellDing();
+      LC.host.say('parlor', '앗~ 내가 먼저 쳤다! 🔔', { ms: 1900 });
+    }catch(e){}
+    const stage = LC.$('halli-stage');
+    if(stage){ stage.classList.remove('ai-win'); void stage.offsetWidth; stage.classList.add('ai-win'); }
+    setTimeout(halliNewRound, 1150);
+  }
   function halliRing(){
     if(H.locked) return;
+    const bell = LC.$('halli-bell');
     if(H.ringable){
-      H.score++;
+      clearTimeout(H.aiTimer); H.aiTimer = 0;
+      H.ringable = false;
       H.locked = true;
-      halliScore();
-      halliMsg('딩—! 정답이야! 🎉');
-      const bell = LC.$('halli-bell');
-      if(bell){ bell.classList.remove('ring'); void bell.offsetWidth; bell.classList.add('ring'); bell.classList.remove('ringable'); }
+      H.busy = false;
+      H.score.me += 1;
+      halliSyncScore();
+      halliMsg('딩—! 내가 먼저 쳤어! 🎉');
+      if(bell){
+        bell.classList.remove('ringable');
+        bell.classList.remove('ring'); void bell.offsetWidth; bell.classList.add('ring');
+      }
       halliConfetti();
-      try{ LC.sfx.bellDing(); LC.host.cheer('parlor', '딩—! 정답이야! 🔔'); }catch(e){}
-      setTimeout(() => {
-        halliClearMats();
-        halliMsg('같은 과일이 딱 5개면 종을 쳐!');
-        H.locked = false;
-      }, 900);
+      try{
+        LC.sfx.bellDing();
+        LC.host.cheer('parlor', '딩—! 정확해! 🔔');
+      }catch(e){}
+      setTimeout(halliNewRound, 1050);
+    } else if(H.busy || H.turn === 'b'){
+      halliMsg('잠깐! 루시가 카드를 뒤집는 중이야…');
     } else {
       halliMsg('앗, 5개가 아니에요! 😅');
       const stage = LC.$('halli-stage');
       if(stage){ stage.classList.remove('shake'); void stage.offsetWidth; stage.classList.add('shake'); }
-      const bell = LC.$('halli-bell');
       if(bell){ bell.classList.remove('ring'); void bell.offsetWidth; bell.classList.add('ring'); }
       try{ LC.sfx.bellWrong(); }catch(e){}
     }
   }
-  function halliReset(){
-    H.score = 0;
+  function halliNewRound(){
+    clearTimeout(H.aiTimer); H.aiTimer = 0;
+    clearTimeout(H.autoTimer); H.autoTimer = 0;
+    H.top.a = null; H.top.b = null;
+    halliRenderTop('a'); halliRenderTop('b');
+    H.ringable = false;
     H.locked = false;
-    halliClearMats();
-    halliScore();
+    H.busy = false;
+    H.turn = 'a';
+    const bell = LC.$('halli-bell');
+    if(bell) bell.classList.remove('ringable');
+    const stage = LC.$('halli-stage');
+    if(stage) stage.classList.remove('ai-win');
+    halliSyncTurn();
     halliMsg('같은 과일이 딱 5개면 종을 쳐!');
+  }
+  function halliReset(){
+    clearTimeout(H.aiTimer); H.aiTimer = 0;
+    clearTimeout(H.autoTimer); H.autoTimer = 0;
+    H.score.me = 0; H.score.ai = 0;
+    H.decks.a = DECK_SIZE; H.decks.b = DECK_SIZE;
+    halliNewRound();
+    halliSyncScore();
+    halliSyncDecks();
     try{ LC.sfx.popSoft(); }catch(e){}
   }
   function initHalli(){
@@ -842,7 +916,7 @@
       stopAuto();
     },
     state: { H, J, M, AUTO, get tab(){ return tab; }, get game(){ return game; } },
-    debug: { halliFlip, halliRing, halliReset, jPull, jTumble, jBuildTower, jPick, memReset, setTab, setGame, openStory, startAuto, stopAuto, KEYS }
+    debug: { halliFlip, halliRing, halliReset, halliNewRound, halliDeal, halliAiRing, halliIsFive, halliRenderTop, halliSyncDecks, H, jPull, jTumble, jBuildTower, jPick, memReset, setTab, setGame, openStory, startAuto, stopAuto, KEYS }
   };
 
   if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);

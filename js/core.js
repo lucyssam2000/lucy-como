@@ -38,6 +38,13 @@
     const el = LC.$('toast');
     if(!el) return;
     el.textContent = msg;
+    // 침대 방은 컴팩트 조종판 버튼을 가리지 않도록 판 바로 위에 띄워요
+    if(LC.current === 'bunk'){
+      const p = document.querySelector('.bunk-panel');
+      el.style.bottom = p ? Math.round(p.getBoundingClientRect().height + 36) + 'px' : '';
+    } else {
+      el.style.bottom = '';
+    }
     el.hidden = false;
     clearTimeout(toastTimer);
     requestAnimationFrame(() => el.classList.add('show'));
@@ -776,6 +783,12 @@
       noise({ dur: .3, vol: .06, type: 'bandpass', f: 520, f2: 760, q: .8, attack: .08 });
       noise({ dur: .2, vol: .03, type: 'lowpass', f: 500, attack: .05, delay: .1 });
       tone({ f: 783.99, type: 'sine', dur: .4, vol: .035, delay: .18 });
+    },
+    // 🧸 이불을 사라락 덮는 소리 (부드러운 천 부스럭)
+    rustle(){
+      noise({ dur: .52, vol: .055, type: 'bandpass', f: 360, f2: 920, q: .85, attack: .16 });
+      noise({ dur: .46, vol: .036, type: 'lowpass', f: 760, attack: .12, delay: .15 });
+      tone({ f: 523.3, type: 'sine', dur: .55, vol: .028, delay: .3 });
     },
     lullabyOn(){
       [659.3, 783.99, 1046.5].forEach((f, i) => tone({ f, type: 'sine', dur: .8, vol: .06, delay: i * .12 }));
