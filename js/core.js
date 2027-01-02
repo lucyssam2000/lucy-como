@@ -204,10 +204,12 @@
   function hz(midi){ return 440 * Math.pow(2, (midi - 69) / 12); }
 
   const Sound = LC.sound = {
-    rainOn: true,
-    musicOn: true,
-    sfxOn: true,
+    // 🔇 v2.1 — 모든 앱은 소리 OFF에서 시작 (사용자가 직접 켤 때만)
+    rainOn: false,
+    musicOn: false,
+    sfxOn: false,
     rainLevel: 'downpour',
+    masterBase: 1.0,
     ctx: null,
     master: null,
     sfxOut: null,
@@ -234,7 +236,8 @@
     },
     ensure(){
       const c = this.init();
-      if(c && c.state === 'suspended') c.resume().catch(() => {});
+      // 🔇 v2.1 — 빗소리·음악·효과음이 모두 OFF면 깨우지 않는다
+      if(c && c.state === 'suspended' && (this.rainOn || this.musicOn || this.sfxOn)) c.resume().catch(() => {});
       return c;
     },
     pinkBuffer(){
@@ -353,10 +356,11 @@
     },
     onRainLevel(fn){ this.rainListeners.push(fn); },
     startAmbient(){
-      this.init();
+      if(document.hidden) return;
+      if(!this.rainOn && !this.musicOn && !this.sfxOn) return;   // 🔇 아무것도 켜지 않았으면 시작하지 않는다
+      this.wake();
       if(!this.ctx) return;
       this._unlocked = true;
-      if(this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
       if(this.rainOn) this.applyRainGain(1.6);
       if(this.musicOn) this.startMusic();
     },
@@ -364,15 +368,17 @@
       this.rainOn = !this.rainOn;
       this.init();
       LC.store.set('rain', this.rainOn);
-      this._unlocked = true;
       if(this.rainOn){
-        this.ensure();
-        this.applyRainGain(1.0);
+        this._unlocked = true;
+        this.wake();
+        this.applyRainGain(0.8);
       } else {
-        this.applyRainGain(0.4);
+        // 🔇 빗소리 OFF → 즉시 0
+        this.hardStopRain();
+        this.suspendIfAllOff();
       }
       this.syncButtons();
-      if(this.rainOn) this.sfx.tick();
+      if(this.rainOn) LC.sfx.tick();
     },
     /* ---------- 🎵 음악: 비 오는 날의 보사노바 느낌 피아노 ---------- */
     startMusic(){
@@ -387,13 +393,8 @@
       this._scheduleMusicLoop();
     },
     stopMusic(){
-      if(!this.ctx) return;
-      try{
-        this.musicOut.gain.cancelScheduledValues(this.ctx.currentTime);
-        this.musicOut.gain.setValueAtTime(Math.max(0.0001, this.musicOut.gain.value), this.ctx.currentTime);
-        this.musicOut.gain.linearRampToValueAtTime(0.0001, this.ctx.currentTime + 0.5);
-      }catch(e){}
-      this._music = null;
+      // 🔇 v2.1 — 예약된 음까지 즉시 0 (타이머 정리)
+      this.hardStopMusic();
     },
     _scheduleMusicLoop(){
       if(!this._music || !this.musicOn || !this.ctx) return;
@@ -502,32 +503,45 @@
       this.musicOn = !this.musicOn;
       this.init();
       LC.store.set('music', this.musicOn);
-      this._unlocked = true;
-      if(this.musicOn){ this.ensure(); this.startMusic(); }
-      else this.stopMusic();
+      if(this.musicOn){
+        this._unlocked = true;
+        this.wake();
+        this.startMusic();
+      } else {
+        this.stopMusic();
+        this.suspendIfAllOff();
+      }
       this.syncButtons();
-      this.sfx.tick();
+      if(this.sfxOn) LC.sfx.tick();
     },
     toggleSfx(){
       this.sfxOn = !this.sfxOn;
       LC.store.set('sfx', this.sfxOn);
-      if(this.ctx) this.sfxOut.gain.value = this.sfxOn ? 1 : 0;
-      if(this.ctx) this.master.gain.value = 1;
+      if(this.sfxOn){
+        this.wake();
+        this.setGainNow(this.sfxOut, 1);
+      } else {
+        // 🔇 효과음 OFF → 빗소리·자장가까지 즉시 정지, 효과음 문 닫기(마스터 0), 모두 꺼졌으면 ctx 재움
+        this.rainOn = false; LC.store.set('rain', false);
+        this.hardStopRain();
+        this.hardStopSfx();
+        this.suspendIfAllOff();
+      }
       this.syncButtons();
-      if(this.sfxOn) this.sfx.tick();
+      if(this.sfxOn) LC.sfx.tick();
     },
     /* ---------- 🌧️ 자장가 빗소리 (2층 침대 방) ---------- */
     setLullaby(on){
       this.init(); if(!this.ctx) return;
       if(on){
         this._unlocked = true;
-        this.ensure();
-        if(!this.rainOn){ this.rainOn = true; LC.store.set('rain', true); this.applyRainGain(1.0); this.syncButtons(); }
+        this.wake();
+        if(!this.rainOn){ this.rainOn = true; LC.store.set('rain', true); this.applyRainGain(0.8); this.syncButtons(); }
         if(this._lullaby) return;
         this._lullaby = { alive: true };
         this._scheduleLullabyLoop();
       } else {
-        this._lullaby = null;
+        this.hardStopLullaby();
       }
     },
     _scheduleLullabyLoop(){
@@ -593,9 +607,64 @@
       });
     }
   };
-  Sound.rainOn = LC.store.get('rain', true) !== false;
-  Sound.musicOn = LC.store.get('music', true) !== false;
-  Sound.sfxOn = LC.store.get('sfx', true) !== false;
+  // 🔇 v2.1 — 이전에 저장된 '켬' 상태는 무시한다. 페이지를 열면 늘 소리 OFF로 시작.
+  Sound.rainOn = false;
+  Sound.musicOn = false;
+  Sound.sfxOn = false;
+
+  /* ---------- 🔇 v2.1 — 모든 소리 즉시 정지 도우미 ---------- */
+  Sound.setGainNow = function(node, v){
+    if(!this.ctx || !node) return;
+    try{
+      const t = this.ctx.currentTime;
+      node.gain.cancelScheduledValues(t);
+      node.gain.setValueAtTime(v, t);
+      node.gain.value = v;
+    }catch(e){}
+  };
+  Sound.muteMaster = function(v){ this.setGainNow(this.master, v); };
+  Sound.hardStopRain = function(){ this.setGainNow(this.rainOut, 0); };
+  Sound.hardStopMusic = function(){
+    if(this._musicTimer){ clearTimeout(this._musicTimer); this._musicTimer = 0; }
+    this._music = null;
+    this.setGainNow(this.musicOut, 0);
+  };
+  Sound.hardStopLullaby = function(){
+    if(this._lullabyTimer){ clearTimeout(this._lullabyTimer); this._lullabyTimer = 0; }
+    this._lullaby = null;
+  };
+  Sound.hardStopSfx = function(){
+    this.setGainNow(this.sfxOut, 0);
+    this.hardStopLullaby();
+  };
+  Sound.suspendIfAllOff = function(){
+    if(this.rainOn || this.musicOn || this.sfxOn) return;
+    this.muteMaster(0);
+    try{ if(this.ctx && this.ctx.state === 'running') this.ctx.suspend().catch(() => {}); }catch(e){}
+  };
+  Sound.wake = function(){
+    this.init();
+    if(!this.ctx) return;
+    this.muteMaster(this.masterBase);
+    if(this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+  };
+  // 🔇 앱을 나가거나 숨기거나 닫을 때: 빗소리·물방울·자장가·음악·효과음 전부 즉시 정지
+  Sound.silenceAll = function(){
+    Sound.rainOn = false; Sound.musicOn = false; Sound.sfxOn = false;
+    document.querySelectorAll('audio').forEach(a => {
+      try{ a.pause(); }catch(e){}
+      try{ a.currentTime = 0; }catch(e){}
+    });
+    this.hardStopRain();
+    this.hardStopMusic();
+    this.hardStopSfx();
+    this.muteMaster(0);
+    try{ if(this.ctx && this.ctx.state === 'running') this.ctx.suspend().catch(() => {}); }catch(e){}
+    try{ this.syncButtons(); }catch(e){}
+  };
+  document.addEventListener('visibilitychange', function(){ if(document.hidden) Sound.silenceAll(); });
+  window.addEventListener('pagehide', function(){ Sound.silenceAll(); });
+  window.addEventListener('beforeunload', function(){ Sound.silenceAll(); });
 
   /* ---------- 효과음 도우미 ---------- */
   function tone(o){
@@ -1026,7 +1095,8 @@
     let unlocked = false;
     const unlock = () => {
       if(unlocked) return; unlocked = true;
-      Sound.startAmbient();
+      // 🔇 v2.1 — 첫 터치에서 자동으로 빗소리·음악을 켜지 않는다
+      if(Sound.rainOn || Sound.musicOn || Sound.sfxOn) Sound.startAmbient();
     };
     window.addEventListener('pointerdown', unlock, { capture: true, passive: true });
     window.addEventListener('keydown', unlock, { capture: true });
